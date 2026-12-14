@@ -1,0 +1,165 @@
+name: Build
+
+on:
+  push:
+    branches:
+      - main
+      - 'book/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install pinned reader assets
+        shell: pwsh
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Fetch the pinned WebView2 SDK
+        shell: pwsh
+        run: ./scripts/Get-WebView2Sdk.ps1
+
+      - name: Configure, build and run the tests
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON -DLEANBOOK_ENABLE_GUI_TESTS=ON
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake --build build --config Release --parallel
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ctest --test-dir build -C Release --output-on-failure
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Make the Windows ZIP
+        shell: pwsh
+        run: |
+          $stage = Join-Path $env:RUNNER_TEMP 'LeanBook'
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item build/Release/LeanBook.exe, build/Release/WebView2Loader.dll, LICENSE, THIRD_PARTY_NOTICES.md -Destination $stage
+          Copy-Item build/Release/assets -Destination $stage -Recurse
+          New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+          $zip = 'artifacts/LeanBook-windows-x64.zip'
+          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
+          $size = (Get-Item $zip).Length
+          "LeanBook Windows ZIP: $size bytes" | Tee-Object -FilePath artifacts/zip-size.txt
+          Get-ChildItem -Recurse $stage | ForEach-Object { '{0,10} {1}' -f $_.Length, $_.FullName.Substring($stage.Length + 1) } | Tee-Object -Append -FilePath artifacts/zip-size.txt
+
+      - name: Fetch LeanDoc 0.6.1 for the comparison
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.6.1 -R abooodbah/leandoc -p '*.zip' -D "$env:RUNNER_TEMP/leandoc-release"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Get-ChildItem "$env:RUNNER_TEMP/leandoc-release" -Filter '*.zip' | Where-Object { $_.Name -match 'windows' } | Select-Object -First 1
+          "LeanDoc 0.6.1 Windows ZIP: $($zip.Name) $($zip.Length) bytes" | Tee-Object -Append -FilePath artifacts/zip-size.txt
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath "$env:RUNNER_TEMP/leandoc"
+          $exe = Get-ChildItem "$env:RUNNER_TEMP/leandoc" -Recurse -Filter 'LeanDoc.exe' | Select-Object -First 1
+          "LEANDOC_EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Measure start-up and memory on this runner
+        shell: pwsh
+        run: |
+          python tests/perf/make_small_docx.py artifacts/perf/small.docx
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./tests/perf/Measure-Startup.ps1 -ExePath build/Release/LeanBook.exe -Label 'LeanBook' -TimingPrefix LEANBOOK -Runs 5 -OutputJson artifacts/perf/windows-leanbook-empty.json
+          ./tests/perf/Measure-Startup.ps1 -ExePath $env:LEANDOC_EXE -Label 'LeanDoc 0.6.1' -TimingPrefix LEANDOC -Document (Resolve-Path artifacts/perf/small.docx).Path -Runs 5 -OutputJson artifacts/perf/windows-leandoc-small.json
+          python tests/perf/summarize.py artifacts/perf/windows-leanbook-empty.json artifacts/perf/windows-leandoc-small.json | Tee-Object -FilePath artifacts/perf/windows.md
+          Get-Content artifacts/perf/windows.md, artifacts/zip-size.txt | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload the ZIP and the measurements
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14
+
+  linux:
+    name: Linux x86-64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install GTK, WebKitGTK and the test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake dbus-x11 libgtk-4-dev libwebkitgtk-6.0-dev \
+            ninja-build pkg-config xauth xvfb
+
+      - name: Install pinned reader assets
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Configure, build and run the tests
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr \
+            -DBUILD_TESTING=ON -DLEANBOOK_ENABLE_GUI_TESTS=ON
+          cmake --build build --parallel
+          # WebKit's web process sandbox needs unprivileged user namespaces,
+          # which Ubuntu 24.04 restricts by default.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          dbus-run-session -- ctest --test-dir build --output-on-failure
+
+      - name: Fetch LeanDoc 0.6.1 for the comparison
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.6.1 -R abooodbah/leandoc -p '*.deb' -D "$RUNNER_TEMP/leandoc-release"
+          deb=$(ls "$RUNNER_TEMP"/leandoc-release/*.deb | head -n 1)
+          dpkg-deb -x "$deb" "$RUNNER_TEMP/leandoc"
+          echo "LEANDOC_ROOT=$RUNNER_TEMP/leandoc" >> "$GITHUB_ENV"
+
+      - name: Measure start-up and memory on this runner
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          mkdir -p artifacts/perf
+          python3 tests/perf/make_small_docx.py artifacts/perf/small.docx
+          common="--env WEBKIT_DISABLE_COMPOSITING_MODE=1 --env GTK_A11Y=none --env XDG_CACHE_HOME=$RUNNER_TEMP/cache --env XDG_CONFIG_HOME=$RUNNER_TEMP/config"
+          xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 tests/perf/measure_linux.py \
+            --exe build/leanbook --label LeanBook --prefix LEANBOOK --runs 5 $common \
+            --env LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets" \
+            --out artifacts/perf/linux-leanbook-empty.json
+          xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 tests/perf/measure_linux.py \
+            --exe "$LEANDOC_ROOT/usr/bin/leandoc" --label "LeanDoc 0.6.1" --prefix LEANDOC --runs 5 $common \
+            --env LEANDOC_ASSETS_DIR="$LEANDOC_ROOT/usr/share/leandoc/assets" \
+            --out artifacts/perf/linux-leandoc-small.json "$PWD/artifacts/perf/small.docx"
+          python3 tests/perf/summarize.py artifacts/perf/linux-leanbook-empty.json artifacts/perf/linux-leandoc-small.json | tee artifacts/perf/linux.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the measurements
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux
+          path: artifacts/
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,258 @@
+// Portable checks of the host logic that needs no window: the request rules
+// both hosts apply, the test-hook parser, the saved settings, the reader
+// message parser and the external link rule. CTest runs this on every system.
+
+#include "core/HostJson.h"
+#include "core/HostRules.h"
+#include "core/Json.h"
+#include "core/Links.h"
+#include "core/ReaderSettings.h"
+#include "core/TestHooks.h"
+#include "windows/WebViewStart.h"
+
+#include <iostream>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace {
+
+int failures = 0;
+
+void Check(bool condition, const char* description) {
+    if (!condition) {
+        ++failures;
+        std::cerr << "FAIL  " << description << '\n';
+    }
+}
+
+void TestJson() {
+    using namespace leanbook::host_json;
+    auto message = ParseMessage(R"("{\"type\":\"rendered\",\"tab\":3,\"ms\":40.5}")");
+    Check(message.has_value(), "a JSON string holding an object parses");
+    if (message) {
+        Check(GetString(*message, "type") == std::optional<std::string>("rendered"),
+              "type is read");
+        Check(GetUnsigned(*message, "tab") == std::optional<unsigned>(3u), "tab is read");
+        Check(!GetUnsigned(*message, "ms").has_value(), "a fraction is not an unsigned value");
+    }
+    message = ParseMessage(R"({"type":"link","href":"https://example.com/a?b=\u00e9&c=\ud83d\ude00"})");
+    Check(message && GetString(*message, "href") ==
+                         std::optional<std::string>("https://example.com/a?b=\xC3\xA9&c=\xF0\x9F\x98\x80"),
+          "escapes and surrogate pairs decode to UTF-8");
+    message = ParseMessage(R"({"type":"x","nested":{"a":[1,2,{"b":null}]},"flag":true})");
+    Check(message && GetString(*message, "type").has_value(), "nested values are skipped");
+    Check(!ParseMessage(R"({"type":"x",})").has_value(), "a trailing comma is refused");
+    Check(!ParseMessage(R"({"type":"x"} extra)").has_value(), "trailing text is refused");
+    Check(!ParseMessage(R"({"type":"\ud800"})").has_value(), "a lone surrogate is refused");
+    Check(!ParseMessage("[1,2]").has_value(), "an array is not a message");
+    std::string deep;
+    for (int index = 0; index < 40; ++index) {
+        deep += "{\"a\":";
+    }
+    deep += "1";
+    for (int index = 0; index < 40; ++index) {
+        deep += "}";
+    }
+    Check(!ParseMessage(deep).has_value(), "nesting is bounded");
+    Check(!ParseMessage(std::string(70000, ' ')).has_value(), "size is bounded");
+    message = ParseMessage(R"({"type":"selectTab","id":-1})");
+    Check(message && !GetUnsigned(*message, "id").has_value(), "negative ids are refused");
+
+    using leanbook::core::EscapeJsonString;
+    Check(EscapeJsonString("a\"b\\c\n\x01") == "a\\\"b\\\\c\\n\\u0001",
+          "quotes, backslashes and control characters are escaped");
+    Check(EscapeJsonString("\xE2\x80\xA8\xE2\x80\xA9") == "\\u2028\\u2029",
+          "line and paragraph separators are escaped for JavaScript");
+    Check(EscapeJsonString("\xE4\xB9\xA6") == "\xE4\xB9\xA6", "other UTF-8 passes unchanged");
+}
+
+void TestHostRules() {
+    namespace hr = leanbook::host_rules;
+    const std::string_view win = hr::kWindowsOrigin;
+    const std::string_view lin = hr::kLinuxOrigin;
+    Check(hr::AssetPath("https://app.leanbook.invalid/reader.html", win) == "reader.html",
+          "the reader page is an asset");
+    Check(hr::AssetPath("leanbook://app/fonts/ibm-plex-sans-latin-400-normal.woff2?x#y", lin) ==
+              "fonts/ibm-plex-sans-latin-400-normal.woff2",
+          "a font in a folder is an asset, without its query and fragment");
+    Check(hr::AssetPath("LEANBOOK://APP/reader.js", lin) == "reader.js",
+          "the origin ignores ASCII case");
+    Check(hr::AssetPath("leanbook://app/../secret", lin).empty() &&
+              hr::AssetPath("leanbook://app/a//b.js", lin).empty() &&
+              hr::AssetPath("leanbook://app/./b.js", lin).empty() &&
+              hr::AssetPath("leanbook://app/a%2e%2e/b.js", lin).empty() &&
+              hr::AssetPath("leanbook://app/a\\b.js", lin).empty() &&
+              hr::AssetPath("leanbook://app/", lin).empty(),
+          "empty, dot and escaped segments are refused");
+    Check(hr::AssetPath("leanbook://app/book/1/1/OEBPS/a.xhtml", lin).empty() &&
+              hr::AssetPath("leanbook://app/Book/1/1/a.css", lin).empty(),
+          "book parts are never assets");
+    Check(hr::AssetPath("https://example.com/reader.html", win).empty() &&
+              hr::AssetPath("leanbook://app/reader.html", win).empty(),
+          "another origin is never an asset");
+    Check(hr::AssetPath("leanbook://app/" + std::string(300, 'a') + ".js", lin).empty(),
+          "a very long asset path is refused");
+
+    Check(std::string(hr::AssetContentType("reader.html")) == "text/html; charset=utf-8" &&
+              std::string(hr::AssetContentType("reader.js")) == "text/javascript; charset=utf-8" &&
+              std::string(hr::AssetContentType("reader.css")) == "text/css; charset=utf-8" &&
+              std::string(hr::AssetContentType("fonts/a.woff2")) == "font/woff2",
+          "asset types follow their suffix");
+    Check(hr::AssetContentType("notes.txt") == nullptr && hr::AssetContentType("a.exe") == nullptr &&
+              hr::AssetContentType(".js") == nullptr && hr::AssetContentType("readerhtml") == nullptr,
+          "other files are refused");
+
+    Check(hr::IsAllowedNavigation("leanbook://app/reader.html", lin) &&
+              hr::IsAllowedNavigation("leanbook://app/reader.html?lang=ja", lin) &&
+              hr::IsAllowedNavigation("https://app.leanbook.invalid/reader.html?lang=zh-CN", win) &&
+              hr::IsAllowedNavigation("about:blank", lin),
+          "the reader page and a blank frame may load");
+    Check(!hr::IsAllowedNavigation("leanbook://app/reader.html?lang=fr", lin) &&
+              !hr::IsAllowedNavigation("leanbook://app/reader.html#x", lin) &&
+              !hr::IsAllowedNavigation("leanbook://app/other.html", lin) &&
+              !hr::IsAllowedNavigation("https://example.com/", lin) &&
+              !hr::IsAllowedNavigation("file:///etc/passwd", lin) &&
+              !hr::IsAllowedNavigation("javascript:alert(1)", lin) &&
+              !hr::IsAllowedNavigation("https://app.leanbook.invalid/reader.html", lin),
+          "every other navigation is refused");
+
+    Check(hr::IsAppRequest("leanbook://app/reader.css", lin) &&
+              hr::IsAppRequest("https://app.leanbook.invalid/book/1/1/x.png", win),
+          "app requests are answered");
+    Check(!hr::IsAppRequest("http://127.0.0.1:8080/x.png", lin) &&
+              !hr::IsAppRequest("https://app.leanbook.invalid.example.com/x", lin) &&
+              !hr::IsAppRequest("leanbook://app/x", win) &&
+              !hr::IsAppRequest("leanbook://app/" + std::string(5000, 'a'), lin),
+          "requests to anywhere else are refused");
+
+    Check(hr::BlockedLine("http://x/\n\x7f") == "LEANBOOK_BLOCKED http://x/??\n",
+          "a blocked request is one printable line");
+    Check(hr::BlockedLine(std::string(2000, 'a')).size() == std::string("LEANBOOK_BLOCKED \n").size() + 512,
+          "a blocked line is bounded");
+}
+
+void TestHooks() {
+    namespace th = leanbook::test_hooks;
+    Check(th::ParseExitAfterRender("--exit-after-render=0") == std::optional<unsigned>(0u) &&
+              th::ParseExitAfterRender("--exit-after-render=600000") ==
+                  std::optional<unsigned>(600000u),
+          "exit-after-render takes 0 to 600000 ms");
+    Check(!th::ParseExitAfterRender("--exit-after-render=600001") &&
+              !th::ParseExitAfterRender("--exit-after-render=") &&
+              !th::ParseExitAfterRender("--exit-after-render=3s") &&
+              !th::ParseExitAfterRender("--exit-after-render=-1") &&
+              !th::ParseExitAfterRender("--exit-after-render=1234567") &&
+              !th::ParseExitAfterRender("--exit-after-renders=1"),
+          "anything but plain milliseconds is refused");
+    Check(th::FormatTimingLine("rendered", 812, "state=empty") ==
+              "LEANBOOK_TIMING rendered 812 state=empty\n" &&
+              th::FormatTimingLine("window-visible", 5) == "LEANBOOK_TIMING window-visible 5\n",
+          "timing lines have one shape");
+
+    th::Arguments parsed = th::ParseArguments({"a.epub", "--trace-timing", "-x", "b.epub"});
+    Check(parsed.paths == std::vector<std::string>{"a.epub", "b.epub"} && parsed.traceTiming &&
+              parsed.testHook && !parsed.smokeTest,
+          "books and hooks are read apart; unknown options are ignored");
+    parsed = th::ParseArguments({"--", "--smoke-test", "-a.epub"});
+    Check(parsed.paths == std::vector<std::string>{"--smoke-test", "-a.epub"} && !parsed.smokeTest &&
+              !parsed.testHook,
+          "after -- everything is a path");
+    parsed = th::ParseArguments({"--smoke-test", "a.epub", "b.epub"});
+    Check(parsed.smokeTest && parsed.testHook &&
+              parsed.paths == std::vector<std::string>{"a.epub"},
+          "the smoke test takes at most one book");
+    parsed = th::ParseArguments({"--exit-after-render=3s"});
+    Check(parsed.testHook && !parsed.exitAfterRenderMs,
+          "a hook with an unreadable value still marks a test run");
+    parsed = th::ParseArguments({});
+    Check(!parsed.testHook && parsed.paths.empty(), "no arguments is a normal launch");
+}
+
+void TestReaderSettings() {
+    namespace rs = leanbook::settings;
+    using rs::Theme;
+    const Theme all[] = {Theme::System, Theme::Light, Theme::Dark, Theme::Dim, Theme::Dusk};
+    const char* names[] = {"system", "light", "dark", "dim", "dusk"};
+    for (int index = 0; index < 5; ++index) {
+        Check(std::string(rs::ThemeName(all[index])) == names[index], "each theme saves under its name");
+        Check(rs::ParseTheme(names[index]) == all[index], "each saved name reads back");
+        Check(rs::IsThemeName(names[index]), "the five names are themes");
+    }
+    Check(rs::ParseTheme("DIM") == Theme::Dim && rs::ParseTheme("Dusk") == Theme::Dusk,
+          "theme names ignore ASCII case");
+    Check(rs::ParseTheme("sepia") == Theme::System && !rs::IsThemeName("sepia") &&
+              !rs::IsThemeName(""),
+          "an unknown name reads as System and is refused");
+    Check(rs::NextTheme(Theme::System) == Theme::Light && rs::NextTheme(Theme::Dusk) == Theme::System,
+          "the theme cycle wraps");
+    const auto same = [](rs::Rgb color, int red, int green, int blue) {
+        return color.red == red && color.green == green && color.blue == blue;
+    };
+    Check(same(rs::ThemeCanvas(Theme::Light, true), 0xfa, 0xf9, 0xf7) &&
+              same(rs::ThemeCanvas(Theme::Dark, false), 0x0e, 0x0d, 0x0b) &&
+              same(rs::ThemeCanvas(Theme::Dim, false), 0x1e, 0x20, 0x23) &&
+              same(rs::ThemeCanvas(Theme::Dusk, false), 0x22, 0x1e, 0x19),
+          "each theme paints the Lean canvas");
+    Check(same(rs::ThemeCanvas(Theme::System, true), 0x0e, 0x0d, 0x0b) &&
+              same(rs::ThemeCanvas(Theme::System, false), 0xfa, 0xf9, 0xf7),
+          "System paints Dark or Light");
+
+    using rs::Language;
+    Check(rs::ParseLanguage("ja") == Language::Japanese &&
+              rs::ParseLanguage("zh-cn") == Language::ChineseSimplified &&
+              rs::ParseLanguage("fr") == Language::System,
+          "saved languages read back; others read as System");
+    const auto system = [](const char* tag) { return std::string(rs::SystemInterfaceLanguage(tag)); };
+    Check(system("ja_JP.UTF-8") == "ja" && system("zh-Hans-HK") == "zh-CN" &&
+              system("zh_TW") == "en" && system("fr-FR") == "en" && system("") == "en",
+          "the system language picks Japanese, Simplified Chinese or English");
+    const char* base = "leanbook://app/reader.html";
+    Check(rs::ReaderUrl(base, Language::System, "ja-JP") == "leanbook://app/reader.html?lang=ja" &&
+              rs::ReaderUrl(base, Language::English, "zh-CN") == "leanbook://app/reader.html?lang=en",
+          "the reader opens with the resolved language in its query");
+}
+
+void TestLinks() {
+    using leanbook::core::NormalizeExternalLink;
+    Check(NormalizeExternalLink("HTTPS://example.com/a?b#c") ==
+              std::optional<std::string>("https://example.com/a?b#c"),
+          "a web link keeps its path and lowers its scheme");
+    Check(NormalizeExternalLink("mailto:a@example.com?subject=x&attach=/etc/passwd#f") ==
+              std::optional<std::string>("mailto:a@example.com?subject=x"),
+          "mailto keeps only safe parameters");
+    Check(!NormalizeExternalLink("javascript:alert(1)") && !NormalizeExternalLink("file:///c:/x") &&
+              !NormalizeExternalLink("https://") && !NormalizeExternalLink("https://a b") &&
+              !NormalizeExternalLink("ftp://example.com/") && !NormalizeExternalLink(""),
+          "other schemes and malformed links are refused");
+}
+
+// The WebView2 start rule from LeanSlides: one retry on a second folder.
+void TestWebViewStart() {
+    namespace wh = leanbook::windows_host;
+    Check(wh::NextWebViewStartStep(false) == wh::WebViewStartStep::RetryOnRecoveryFolder &&
+              wh::NextWebViewStartStep(true) == wh::WebViewStartStep::GiveUp,
+          "a failed start is retried once on the recovery folder");
+    Check(wh::WebViewFolder(L"C:\\Data\\LeanBook", false) == L"C:\\Data\\LeanBook\\WebView2" &&
+              wh::WebViewFolder(L"C:\\Data\\LeanBook\\", true) ==
+                  L"C:\\Data\\LeanBook\\WebView2\\Recovery",
+          "the WebView2 folders sit inside the data folder");
+    Check(wh::kWebViewStartTimeoutMs == 20000, "a start that hangs is given 20 s");
+}
+
+}  // namespace
+
+int main() {
+    TestJson();
+    TestHostRules();
+    TestHooks();
+    TestReaderSettings();
+    TestLinks();
+    TestWebViewStart();
+    if (failures != 0) {
+        std::cerr << failures << " host logic check(s) failed\n";
+        return 1;
+    }
+    std::cout << "host logic checks passed\n";
+    return 0;
+}
