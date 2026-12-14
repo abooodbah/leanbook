@@ -9,15 +9,22 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
 - Step 1, scaffold (`book/scaffold`): CMake, CI on Windows and Linux, notices,
   the origin record, the spec, an empty window on both systems with the
   request rules in place, and the measurements against LeanDoc 0.6.1.
+- Step 2, EPUB core (`book/core`): ZIP reading in place with the limits,
+  the package, spine, contents (nav, NCX or spine), metadata, cover, paths,
+  encodings, HTML entities, DRM detection and font de-obfuscation, with no
+  interface code. Tests: built-in books in `tests/core/CoreTests.cpp`
+  (with truncated and edited copies), books from
+  `tests/fixtures/make_books.py` opened through `leanbook-inspect`, a
+  libFuzzer run under AddressSanitizer and UBSan in CI, and a build of the
+  core alone on macOS.
 
 ## In progress
 
-- Step 2, EPUB core (`book/core`).
+- Step 3, reading a book (`book/reading`); then stop and report with
+  screenshots.
 
 ## Remaining
 
-- Step 3, reading a book (`book/reading`); then stop and report with
-  screenshots.
 - Step 4, reader features.
 - Step 5, languages and accessibility.
 - Step 6, packaging.
@@ -36,3 +43,10 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
   (`assets/text.js`).
 - Ctrl+O is not listed as a shortcut until books open (step 3), so the
   settings panel lists no key that does nothing.
+- The core reads a book from its file in place through a byte source, so a
+  large book is never loaded into memory whole.
+- A book is checked as a whole when it opens (entries, names, total size,
+  every ratio, DRM), so it fails before any chapter is shown, not halfway.
+- When a book has no nav and no NCX, the contents list the spine without
+  titles and the reader numbers them; the core does not read every chapter
+  to find a title.

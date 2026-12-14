@@ -166,3 +166,68 @@ jobs:
           path: artifacts/
           if-no-files-found: warn
           retention-days: 14
+
+  core-fuzz:
+    name: Core under sanitizers and fuzzing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Install Clang and its sanitizer runtimes
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang-18 libclang-rt-18-dev ninja-build
+
+      - name: Build the core, its tests and the fuzz harness
+        run: |
+          cmake -S . -B build-fuzz -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER=clang-18 -DCMAKE_CXX_COMPILER=clang++-18 \
+            -DLEANBOOK_BUILD_HOSTS=OFF -DLEANBOOK_ENABLE_FUZZ=ON
+          cmake --build build-fuzz --parallel
+
+      - name: Run the core tests with AddressSanitizer and UBSan
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ctest --test-dir build-fuzz --output-on-failure
+
+      - name: Fuzz OpenBook and ReadPart for 120 seconds
+        shell: bash
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: |
+          mkdir -p fuzz/corpus fuzz/crashes
+          # The books with large pictures are left out: in a local trial they
+          # cut the runs per second from 341 to 51.
+          python3 tests/fixtures/make_books.py fuzz/seeds --only epub2-ncx arabic-rtl japanese-vertical \
+            no-contents broken-chapter paths utf16 obfuscated-fonts drm hostile
+          rm -f fuzz/seeds/*.otf
+          ./build-fuzz/tests/core/leanbook_fuzz_open -max_total_time=120 -max_len=262144 -rss_limit_mb=2048 \
+            -print_final_stats=1 -artifact_prefix=fuzz/crashes/ fuzz/corpus fuzz/seeds 2>&1 | tee fuzz/log.txt | tail -n 25
+          grep -E "^stat::number_of_executed_units|^stat::peak_rss_mb|^Done" fuzz/log.txt >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload any crash input
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-crashes
+          path: fuzz/crashes/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  core-macos:
+    name: Core on macOS (no host)
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Build and test the portable core
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLEANBOOK_BUILD_HOSTS=OFF
+          cmake --build build --parallel
+          ctest --test-dir build --output-on-failure

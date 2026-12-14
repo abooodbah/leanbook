@@ -4,3 +4,4 @@ obj/
 dist/
 artifacts/
 build-*/
+__pycache__/
