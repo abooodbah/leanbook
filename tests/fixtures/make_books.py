@@ -463,6 +463,8 @@ def hostile(out: Path, port: int = 9) -> None:
         f'<video src="{remote}/video.mp4" autoplay="autoplay"></video>'
         f'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><script>document.title="svg"</script>'
         f'<image href="{remote}/svg.png" width="10" height="10"/></svg>'
+        '<math xmlns="http://www.w3.org/1998/Math/MathML" onclick="document.title=\'math\'">'
+        f'<mi href="{remote}/math">x</mi></math>'
     )
     head = (f'<meta http-equiv="refresh" content="0; url={remote}/refresh"/>'
             f'<base href="{remote}/"/>'

@@ -221,6 +221,16 @@ void TestSvgAndMath() {
     Check(Has(body, "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"><mi>x</mi></math>"),
           "MathML stays, without href or annotation-xml");
 
+    // MathML keeps most attributes, so its handlers need the event-handler
+    // rule itself, not only an allow list.
+    const std::string handlers = ServedChapter(
+        "<math xmlns=\"http://www.w3.org/1998/Math/MathML\" onclick=\"x()\" display=\"block\">"
+        "<mi onmouseover=\"y()\" ONFOCUS=\"z()\">x</mi></math>"
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"x()\"><g onclick=\"y()\"/></svg>");
+    Check(!Has(handlers, "onclick") && !Has(handlers, "onmouseover") && !Has(handlers, "ONFOCUS") &&
+              !Has(handlers, "onload") && Has(handlers, "display=\"block\""),
+          "MathML and SVG elements lose their event handlers and keep their other attributes");
+
     Opened opened = BookWith("<p>x</p>");
     const core::ServedPart svg = Serve(opened, "OEBPS/Images/pic.svg");
     Check(svg.status == 200 && svg.contentType == "image/svg+xml; charset=utf-8", "an SVG picture is served");
