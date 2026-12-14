@@ -31,7 +31,16 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 MAKE_BOOKS = HERE.parent / "fixtures" / "make_books.py"
-SMOKE_LINE = re.compile(r"LeanBook (?:Linux|Windows) smoke: (PASS|FAIL): (\{.*\}) refused=(\d+)")
+# WebView2 returns a script's result as JSON, so the Windows host prints the
+# probe as a quoted JSON string; the Linux host prints the object itself.
+SMOKE_LINE = re.compile(r"LeanBook (?:Linux|Windows) smoke: (PASS|FAIL): (\{.*\}|\".*\") refused=(\d+)")
+
+
+def read_probe(text: str) -> dict:
+    value = json.loads(text)
+    if isinstance(value, str):
+        value = json.loads(value)
+    return value if isinstance(value, dict) else {}
 
 
 class Listener:
@@ -101,7 +110,7 @@ def main() -> int:
         failures.append("no smoke result line")
         probe = {}
     else:
-        probe = json.loads(match.group(2))
+        probe = read_probe(match.group(2))
         if match.group(1) != "PASS":
             failures.append("the smoke probe failed")
         if match.group(3) != "0":
