@@ -7,6 +7,7 @@
 #include "core/Json.h"
 #include "core/Links.h"
 #include "core/ReaderSettings.h"
+#include "core/SmokeProbe.h"
 #include "core/TestHooks.h"
 #include "windows/WebViewStart.h"
 
@@ -108,6 +109,13 @@ void TestHostRules() {
               hr::IsAllowedNavigation("https://app.leanbook.invalid/reader.html?lang=zh-CN", win) &&
               hr::IsAllowedNavigation("about:blank", lin),
           "the reader page and a blank frame may load");
+    Check(hr::IsAllowedNavigation("leanbook://app/book/1/1/OEBPS/Text/a.xhtml#n1", lin) &&
+              hr::IsAllowedNavigation("https://app.leanbook.invalid/book/2/1/a%20b.xhtml", win),
+          "a chapter of the open book may load in the chapter frame");
+    Check(!hr::IsAllowedNavigation("leanbook://app/books/1/1/a.xhtml", lin) &&
+              !hr::IsAllowedNavigation("https://app.leanbook.invalid/book/1/1/a.xhtml", lin) &&
+              !hr::IsAllowedNavigation("https://example.com/book/1/1/a.xhtml", win),
+          "book paths count only on the app origin");
     Check(!hr::IsAllowedNavigation("leanbook://app/reader.html?lang=fr", lin) &&
               !hr::IsAllowedNavigation("leanbook://app/reader.html#x", lin) &&
               !hr::IsAllowedNavigation("leanbook://app/other.html", lin) &&
@@ -167,6 +175,40 @@ void TestHooks() {
           "a hook with an unreadable value still marks a test run");
     parsed = th::ParseArguments({});
     Check(!parsed.testHook && parsed.paths.empty(), "no arguments is a normal launch");
+    parsed = th::ParseArguments({"--screenshot=out.png", "a.epub"});
+    Check(parsed.testHook && parsed.screenshotPath == "out.png" &&
+              parsed.paths == std::vector<std::string>{"a.epub"} && !parsed.smokeTest,
+          "--screenshot takes a file and marks a test run");
+}
+
+void TestSmokeVerdict() {
+    namespace hr = leanbook::host_rules;
+    namespace hj = leanbook::host_json;
+    const auto verdict = [](const char* json, const char* expect, std::uint64_t refused = 0) {
+        const std::optional<hj::Object> values = hj::ParseMessage(json);
+        return values && hr::SmokeProbePasses(*values, expect, "en", refused);
+    };
+    const char* book =
+        R"({"state":"book","lang":"en","title":0,"open":"Open","offOrigin":0,"csp":0,"frameText":9,)"
+        R"("media":0,"frameScript":0,"heard":1,"scripts":0,"handlers":0,"active":0})";
+    Check(verdict(book, "book") && verdict(book, ""), "a clean chapter passes");
+    Check(!verdict(book, "error"), "the expected state must match");
+    Check(!verdict(book, "book", 1), "a refused request fails the test");
+    Check(!verdict(R"({"state":"book","lang":"en","open":"Open","offOrigin":0,"csp":0,"frameText":9,)"
+                   R"("media":0,"frameScript":1,"heard":1,"scripts":0,"handlers":0,"active":0})", "book"),
+          "a script that ran in the chapter fails the test");
+    Check(!verdict(R"({"state":"book","lang":"en","open":"Open","offOrigin":0,"csp":0,"frameText":9,)"
+                   R"("media":0,"frameScript":0,"heard":1,"scripts":0,"handlers":2,"active":0})", "book"),
+          "an event handler left in the chapter fails the test");
+    Check(!verdict(R"({"state":"book","lang":"en","open":"Open","offOrigin":1,"csp":0,"frameText":9,)"
+                   R"("media":0,"frameScript":0,"heard":1,"scripts":0,"handlers":0,"active":0})", "book"),
+          "a resource from outside the app fails the test");
+    Check(!verdict(R"({"state":"book","lang":"en","open":"Open","offOrigin":0,"csp":0,"frameText":9,)"
+                   R"("media":0,"frameScript":0,"heard":0,"scripts":0,"handlers":0,"active":0})", "book"),
+          "a reader that cannot hear the chapter fails the test");
+    Check(verdict(R"({"state":"error","lang":"en","title":27,"open":"Open","offOrigin":0,"csp":0})", "error") &&
+              !verdict(R"({"state":"error","lang":"en","title":0,"open":"Open","offOrigin":0,"csp":0})", "error"),
+          "an error page passes only with its words");
 }
 
 void TestReaderSettings() {
@@ -246,6 +288,7 @@ int main() {
     TestJson();
     TestHostRules();
     TestHooks();
+    TestSmokeVerdict();
     TestReaderSettings();
     TestLinks();
     TestWebViewStart();

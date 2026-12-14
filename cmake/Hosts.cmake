@@ -75,6 +75,24 @@ if(BUILD_TESTING)
 endif()
 
 # Windows: Win32 + WebView2 ------------------------------------------------------
+# Books from tests/fixtures/make_books.py opened in the real window on each
+# system (tests/hosts/run_book.py): name|arguments, the arguments separated
+# by "|". The hostile book also checks that no request leaves the app.
+if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  set(LEANBOOK_BOOK_CASES
+    "small|--book|small|--require|contents=4"
+    "hostile|--book|hostile|--hostile|--require|frameTitle=Mischief|--require|external=1"
+    "broken-chapter|--book|broken-chapter|--require|broken=1"
+    "drm|--book|drm|--expect|error"
+    "zip-bomb|--book|zip-bomb|--expect|error"
+    "epub2-ncx|--book|epub2-ncx|--require|contents=3"
+    "arabic-rtl|--book|arabic-rtl|--require|contents=3"
+    "japanese-vertical|--book|japanese-vertical|--require|contents=3"
+    "paths|--book|paths|--require|contents=2"
+    "fixed-layout|--book|fixed-layout|--require|media=1")
+endif()
+
 if(WIN32)
   set(LEANBOOK_WEBVIEW2_VERSION "1.0.4078.44")
   set(LEANBOOK_WEBVIEW2_SDK
@@ -136,6 +154,16 @@ if(WIN32)
       TIMEOUT 90
       WILL_FAIL TRUE
       ENVIRONMENT "LEANBOOK_ASSETS_DIR=${CMAKE_BINARY_DIR}/no-assets")
+    foreach(case IN LISTS LEANBOOK_BOOK_CASES)
+      string(REPLACE "|" ";" arguments "${case}")
+      list(POP_FRONT arguments name)
+      add_test(NAME leanbook-windows-book-${name}
+        COMMAND Python3::Interpreter "${LEANBOOK_ROOT}/tests/hosts/run_book.py"
+                --exe "$<TARGET_FILE:LeanBook>" ${arguments})
+      set_tests_properties(leanbook-windows-book-${name} PROPERTIES
+        TIMEOUT 120
+        ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR}")
+    endforeach()
   endif()
 endif()
 
@@ -182,5 +210,16 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
       TIMEOUT 90
       WILL_FAIL TRUE
       ENVIRONMENT "LEANBOOK_ASSETS_DIR=${CMAKE_BINARY_DIR}/no-assets;${LEANBOOK_LINUX_TEST_ENVIRONMENT}")
+    foreach(case IN LISTS LEANBOOK_BOOK_CASES)
+      string(REPLACE "|" ";" arguments "${case}")
+      list(POP_FRONT arguments name)
+      add_test(NAME leanbook-linux-book-${name}
+        COMMAND Python3::Interpreter "${LEANBOOK_ROOT}/tests/hosts/run_book.py"
+                --exe "$<TARGET_FILE:leanbook>" ${arguments}
+                --wrapper "${LEANBOOK_XVFB_RUN_EXECUTABLE}" -a -s "-screen 0 1280x900x24")
+      set_tests_properties(leanbook-linux-book-${name} PROPERTIES
+        TIMEOUT 120
+        ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR};${LEANBOOK_LINUX_TEST_ENVIRONMENT}")
+    endforeach()
   endif()
 endif()

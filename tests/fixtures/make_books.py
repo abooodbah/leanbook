@@ -15,7 +15,7 @@ The books:
   japanese-vertical.epub  Japanese in vertical text, rtl progression
   chinese.epub          Simplified Chinese
   no-contents.epub      no nav and no NCX: the spine is the contents
-  broken-chapter.epub   the second of three chapters is malformed XHTML
+  broken-chapter.epub   the first of three chapters is malformed XHTML
   paths.epub            percent-encoded and wrong-case references
   utf16.epub            package and a chapter in UTF-16 with a byte order mark
   fixed-layout.epub     rendition:layout pre-paginated
@@ -340,11 +340,12 @@ def broken_chapter(out: Path) -> None:
     rng = random.Random(6)
     book = Book("A Torn Page", "Nell Hart")
     add_text_chapters(book, rng, 3, 4)
-    # The second chapter: unclosed elements and a stray ampersand.
-    index = next(i for i, file in enumerate(book.files) if file[0] == "Text/chapter-002.xhtml")
-    book.files[index] = ("Text/chapter-002.xhtml",
-                         (f'<?xml version="1.0"?><html xmlns="{XHTML}"><head><title>Chapter 2</title></head>'
-                          "<body><h1>Chapter 2</h1><p>This chapter breaks <b>here & there<p>and never closes."
+    # The first chapter: unclosed elements and a stray ampersand. It comes
+    # first so the reader shows it on opening.
+    index = next(i for i, file in enumerate(book.files) if file[0] == "Text/chapter-001.xhtml")
+    book.files[index] = ("Text/chapter-001.xhtml",
+                         (f'<?xml version="1.0"?><html xmlns="{XHTML}"><head><title>Chapter 1</title></head>'
+                          "<body><h1>Chapter 1</h1><p>This chapter breaks <b>here & there<p>and never closes."
                           ).encode(), True)
     book.write(out / "broken-chapter.epub")
 

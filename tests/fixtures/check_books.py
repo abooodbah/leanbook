@@ -46,7 +46,7 @@ PARTS = [
     ("obfuscated-fonts", "OEBPS/Fonts/inked.otf", "equals obfuscated-fonts.otf"),
     ("paths", "OEBPS/Images/Odd Name.PNG", "is a PNG"),
     ("utf16", "OEBPS/Text/chapter-001.xhtml", "starts with a UTF-16 byte order mark"),
-    ("broken-chapter", "OEBPS/Text/chapter-002.xhtml", "is returned unchanged"),
+    ("broken-chapter", "OEBPS/Text/chapter-001.xhtml", "is returned unchanged"),
 ]
 
 
