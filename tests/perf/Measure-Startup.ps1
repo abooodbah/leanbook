@@ -109,7 +109,7 @@ function Get-Summary($Values) {
 $summary = [ordered]@{
     label = $Label
     system = 'windows'
-    document = (Split-Path -Leaf $Document)
+    document = $(if ($Document -ne '') { Split-Path -Leaf $Document } else { '' })
     runs = $Runs
     warmup = $warmup
     results = $results
