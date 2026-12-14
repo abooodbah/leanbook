@@ -42,7 +42,10 @@ jobs:
       - name: Configure, build and run the tests
         shell: pwsh
         run: |
-          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DBUILD_TESTING=ON -DLEANBOOK_ENABLE_GUI_TESTS=ON
+          # CMake picks the newest Visual Studio on the runner. The static C
+          # runtime keeps LeanBook.exe free of the Visual C++ redistributable,
+          # as in LeanDoc.
+          cmake -S . -B build -A x64 -DBUILD_TESTING=ON -DLEANBOOK_ENABLE_GUI_TESTS=ON '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           cmake --build build --config Release --parallel
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
