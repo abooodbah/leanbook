@@ -84,10 +84,22 @@ jobs:
         run: |
           python tests/perf/make_small_docx.py artifacts/perf/small.docx
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          ./tests/perf/Measure-Startup.ps1 -ExePath build/Release/LeanBook.exe -Label 'LeanBook' -TimingPrefix LEANBOOK -Runs 5 -OutputJson artifacts/perf/windows-leanbook-empty.json
+          python tests/fixtures/make_books.py artifacts/perf/books --only small thousand-pages image-heavy
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./tests/perf/Measure-Startup.ps1 -ExePath $env:LEANDOC_EXE -Label 'LeanDoc 0.6.1' -TimingPrefix LEANDOC -Document (Resolve-Path artifacts/perf/small.docx).Path -Runs 5 -OutputJson artifacts/perf/windows-leandoc-small.json
-          python tests/perf/summarize.py artifacts/perf/windows-leanbook-empty.json artifacts/perf/windows-leandoc-small.json | Tee-Object -FilePath artifacts/perf/windows.md
+          ./tests/perf/Measure-Startup.ps1 -ExePath build/Release/LeanBook.exe -Label 'LeanBook' -TimingPrefix LEANBOOK -Runs 5 -OutputJson artifacts/perf/windows-leanbook-empty.json
+          foreach ($book in 'small', 'thousand-pages', 'image-heavy') {
+            ./tests/perf/Measure-Startup.ps1 -ExePath build/Release/LeanBook.exe -Label 'LeanBook' -TimingPrefix LEANBOOK -Document (Resolve-Path "artifacts/perf/books/$book.epub").Path -Runs 5 -OutputJson "artifacts/perf/windows-leanbook-$book.json"
+          }
+          Remove-Item -Recurse artifacts/perf/books
+          python tests/perf/summarize.py artifacts/perf/windows-leandoc-small.json artifacts/perf/windows-leanbook-empty.json artifacts/perf/windows-leanbook-small.json artifacts/perf/windows-leanbook-thousand-pages.json artifacts/perf/windows-leanbook-image-heavy.json | Tee-Object -FilePath artifacts/perf/windows.md
           Get-Content artifacts/perf/windows.md, artifacts/zip-size.txt | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Take screenshots of generated books
+        shell: pwsh
+        env:
+          LEANBOOK_ASSETS_DIR: ${{ github.workspace }}/build/Release/assets
+        run: python tests/perf/screenshots.py --exe build/Release/LeanBook.exe --out artifacts/screenshots
 
       - name: Upload the ZIP and the measurements
         if: always()
@@ -147,16 +159,35 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           mkdir -p artifacts/perf
           python3 tests/perf/make_small_docx.py artifacts/perf/small.docx
+          python3 tests/fixtures/make_books.py "$RUNNER_TEMP/books" --only small thousand-pages image-heavy
           common="--env WEBKIT_DISABLE_COMPOSITING_MODE=1 --env GTK_A11Y=none --env XDG_CACHE_HOME=$RUNNER_TEMP/cache --env XDG_CONFIG_HOME=$RUNNER_TEMP/config"
-          xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 tests/perf/measure_linux.py \
-            --exe build/leanbook --label LeanBook --prefix LEANBOOK --runs 5 $common \
-            --env LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets" \
-            --out artifacts/perf/linux-leanbook-empty.json
           xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 tests/perf/measure_linux.py \
             --exe "$LEANDOC_ROOT/usr/bin/leandoc" --label "LeanDoc 0.6.1" --prefix LEANDOC --runs 5 $common \
             --env LEANDOC_ASSETS_DIR="$LEANDOC_ROOT/usr/share/leandoc/assets" \
             --out artifacts/perf/linux-leandoc-small.json "$PWD/artifacts/perf/small.docx"
-          python3 tests/perf/summarize.py artifacts/perf/linux-leanbook-empty.json artifacts/perf/linux-leandoc-small.json | tee artifacts/perf/linux.md >> "$GITHUB_STEP_SUMMARY"
+          xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 tests/perf/measure_linux.py \
+            --exe build/leanbook --label LeanBook --prefix LEANBOOK --runs 5 $common \
+            --env LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets" \
+            --out artifacts/perf/linux-leanbook-empty.json
+          for book in small thousand-pages image-heavy; do
+            xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 tests/perf/measure_linux.py \
+              --exe build/leanbook --label LeanBook --prefix LEANBOOK --runs 5 $common \
+              --env LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets" \
+              --out "artifacts/perf/linux-leanbook-$book.json" "$RUNNER_TEMP/books/$book.epub"
+          done
+          python3 tests/perf/summarize.py artifacts/perf/linux-leandoc-small.json artifacts/perf/linux-leanbook-empty.json \
+            artifacts/perf/linux-leanbook-small.json artifacts/perf/linux-leanbook-thousand-pages.json \
+            artifacts/perf/linux-leanbook-image-heavy.json | tee artifacts/perf/linux.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Take screenshots of generated books
+        env:
+          WEBKIT_DISABLE_COMPOSITING_MODE: "1"
+          GTK_A11Y: none
+        run: |
+          export XDG_CACHE_HOME="$RUNNER_TEMP/cache" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          export LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets"
+          dbus-run-session -- python3 tests/perf/screenshots.py --exe build/leanbook --out artifacts/screenshots \
+            --wrapper xvfb-run -a -s "-screen 0 1280x900x24"
 
       - name: Upload the measurements
         if: always()
