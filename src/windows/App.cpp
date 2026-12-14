@@ -778,9 +778,9 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
         OpenExternal(host_json::GetString(*parsed, "url").value_or(""));
     } else if (type == "documentTitle") {
         const std::string title = host_json::GetString(*parsed, "title").value_or("");
-        const std::wstring text =
+        const std::wstring windowTitle =
             title.empty() ? L"LeanBook" : Utf8ToWide(title.substr(0, 200)) + L" - LeanBook";
-        SetWindowTextW(window_, text.empty() ? L"LeanBook" : text.c_str());
+        SetWindowTextW(window_, windowTitle.empty() ? L"LeanBook" : windowTitle.c_str());
     }
 }
 
