@@ -1,0 +1,96 @@
+#pragma once
+
+#include <windows.h>
+#include <wrl.h>
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "WebView2.h"
+#include "core/ReaderSettings.h"
+
+namespace leanbook::windows_host {
+
+struct LaunchOptions {
+    bool smokeTest = false;
+    // Any test hook: settings are neither read nor saved.
+    bool testHook = false;
+    std::optional<unsigned> exitAfterRenderMs;
+    std::vector<std::wstring> paths;
+};
+
+// The one LeanBook window: Win32 around a WebView2 that shows the reader page.
+class LeanBookApp final {
+public:
+    static constexpr wchar_t kWindowClassName[] = L"LeanBook.Reader.Window";
+    // WM_COPYDATA tag of the paths a later launch hands to the running window.
+    static constexpr ULONG_PTR kOpenBooksCopyData = 0x4C424F50;  // "LBOP"
+    static constexpr std::size_t kMaximumForwardedPaths = 64;
+
+    explicit LeanBookApp(LaunchOptions options);
+    LeanBookApp(const LeanBookApp&) = delete;
+    LeanBookApp& operator=(const LeanBookApp&) = delete;
+
+    int Run(HINSTANCE instance, int showCommand);
+
+private:
+    static LRESULT CALLBACK WindowProcedure(HWND window, UINT message, WPARAM wParam,
+                                            LPARAM lParam);
+    LRESULT HandleWindowMessage(UINT message, WPARAM wParam, LPARAM lParam);
+    bool CreateMainWindow(int showCommand);
+
+    void StartWebView(bool onRecoveryFolder);
+    void WebViewStartFailed();
+    void ConfigureWebView();
+    void ResizeWebView();
+    void NavigateToReader();
+
+    void HandleRequest(ICoreWebView2WebResourceRequestedEventArgs* arguments);
+    void HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arguments);
+    void RefuseRequest(std::string_view url);
+    bool ReceiveOpenRequest(const COPYDATASTRUCT* data);
+    void OpenBooks(const std::vector<std::wstring>& paths);
+
+    void PostJson(const std::string& json);
+    void SendHost();
+    void SendTheme();
+    void SendEmpty();
+    void SendStatus(std::string_view message, std::string_view tone);
+
+    void LoadSettings();
+    void SaveSettings() const;
+    const char* InterfaceLanguage() const;
+    void ApplyWindowTheme();
+    settings::Rgb WindowCanvas() const;
+
+    void StartSmokeProbe();
+    void CompleteSmoke(bool success, const std::string& detail);
+    void Fail(const std::string& message);
+
+    LaunchOptions options_;
+    HINSTANCE instance_ = nullptr;
+    HWND window_ = nullptr;
+    std::wstring assetDirectory_;
+    Microsoft::WRL::ComPtr<ICoreWebView2Environment> environment_;
+    Microsoft::WRL::ComPtr<ICoreWebView2Controller> controller_;
+    Microsoft::WRL::ComPtr<ICoreWebView2> webView_;
+    bool startOnRecoveryFolder_ = false;
+    bool webViewStarted_ = false;
+
+    settings::Theme theme_ = settings::Theme::System;
+    settings::Language language_ = settings::Language::System;
+    std::string systemLanguage_;
+    std::vector<std::wstring> pendingPaths_;
+
+    bool readerReady_ = false;
+    bool firstRenderSeen_ = false;
+    bool smokeComplete_ = false;
+    bool smokeProbeStarted_ = false;
+    int exitCode_ = 0;
+    std::uint64_t refusedRequests_ = 0;
+};
+
+}  // namespace leanbook::windows_host

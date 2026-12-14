@@ -1,0 +1,7 @@
+#pragma once
+
+// Written by cmake/Hosts.cmake from package.json. Do not edit.
+#define LEANBOOK_VERSION_MAJOR @PROJECT_VERSION_MAJOR@
+#define LEANBOOK_VERSION_MINOR @PROJECT_VERSION_MINOR@
+#define LEANBOOK_VERSION_PATCH @PROJECT_VERSION_PATCH@
+#define LEANBOOK_VERSION_STRING "@PROJECT_VERSION@"

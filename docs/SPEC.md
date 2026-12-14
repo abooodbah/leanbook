@@ -1,0 +1,163 @@
+# LeanBook specification
+
+This file records the decisions LeanBook is built on. Code and tests follow
+it. When a decision changes, this file changes in the same pull request.
+
+## 1. What LeanBook is
+
+A read-only reader for EPUB 2 and EPUB 3 books without DRM, for Windows
+(Win32 and WebView2) and Linux (GTK 4 and WebKitGTK 6.0). It is the fifth Lean
+app and looks and behaves like LeanDoc, LeanMark, LeanRows and LeanSlides.
+
+Out of scope in 0.1: `.mobi`, `.azw3`, `.fb2`, PDF, audio and video playback,
+scripted content, exact fixed-layout pages, library management, editing and
+accounts.
+
+## 2. Parts
+
+- **Core** (`src/core`): portable C++17 with no Windows, Linux or interface
+  code. It reads the book file, never writes it, and never unpacks anything to
+  disk. It answers three questions: what is this book (the report), what are
+  the bytes of this part (served on demand), and where was I (places).
+- **Hosts** (`src/windows`, `src/linux`): one window with tabs. A host opens
+  the file, asks the core for the report, serves the reader page and the
+  book's parts from one origin, and refuses every other request.
+- **Reader** (`assets`): one page shared by both hosts. The app's controls
+  (toolbar, tabs, contents, find, settings) live in the top document. Each
+  chapter is shown in its own frame.
+
+## 3. Origins and requests
+
+| | Windows | Linux |
+| --- | --- | --- |
+| App origin | `https://app.leanbook.invalid/` | `leanbook://app/` |
+| Reader page | `/reader.html?lang=<en, zh-CN or ja>` | the same |
+| Reader assets | `/<name>` from the installed `assets` folder | the same |
+| Book parts | `/book/<tab>/<generation>/<archive path>` | the same |
+
+- The archive path in a URL is percent-encoded UTF-8, one segment per path
+  segment. The host decodes it and asks the core for that part. The core
+  resolves it inside the archive only (section 6).
+- `<tab>` and `<generation>` are decimal numbers. A request for a tab that is
+  not the active one, or for an older generation, gets 404, so a closed or
+  reloaded book can never be read through an old URL.
+- Every response carries `X-Content-Type-Options: nosniff` and
+  `Cache-Control: no-store`.
+- **Windows** registers a WebResourceRequested filter for every URL (`*`),
+  answers the app origin itself, and answers anything else with 403 without
+  contacting the network. Navigation away from the reader page is cancelled;
+  new windows, downloads and permission requests are refused.
+- **Linux** registers the `leanbook` scheme, installs a WebKit content filter
+  that blocks every URL that is not `leanbook:` (or `about:blank`), points the
+  network session's proxy at a closed local port as a second barrier, refuses
+  navigation away from the reader page, new windows, downloads and permission
+  requests.
+- Both hosts count refused requests. With a test hook they print each one as
+  `LEANBOOK_BLOCKED <url>`.
+
+## 4. Chapter isolation
+
+Decided now, built in step 3. Recorded here so the core and hosts are built
+for it from the start.
+
+- A chapter is shown in an `<iframe>` whose `sandbox` attribute is
+  `allow-same-origin` and nothing else: no scripts, forms, pop-ups, modal
+  dialogs, top navigation or downloads. The reader's own page can reach the
+  frame's document to lay it out, page it, search it and track the place; the
+  frame can run nothing.
+- Book parts are served with this Content Security Policy header:
+  `default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
+  font-src 'self'; script-src 'none'; object-src 'none'; frame-src 'none';
+  form-action 'none'; base-uri 'none'; media-src 'none'; connect-src 'none'`.
+- The core rewrites every chapter before it is served: elements and
+  attributes from an allow list only, so scripts,
+  event handlers, forms, embedded frames, objects and plug-ins never reach the
+  page. Links inside the book point to the book part URL; links outside it
+  become external links that open in the user's browser only on a click.
+- A book's styles apply inside its frame only. They cannot restyle or cover
+  the reader's controls, which are in another document.
+
+## 5. Limits
+
+Every limit fails fast with a named error and one plain sentence. A part that
+breaks a limit is never shown in part.
+
+| Limit | Value | Error code |
+| --- | --- | --- |
+| Book file size | 2 GiB | `too-large` |
+| ZIP entries | 20,000 | `too-many-entries` |
+| One part, uncompressed | 64 MiB | `part-too-large` |
+| All parts together, uncompressed (from the central directory) | 4 GiB | `book-too-large` |
+| Compression ratio of a part over 1 MiB | 100 to 1 | `compression-ratio` |
+| XML element depth | 256 | `xml-too-deep` |
+| Spine items | 10,000 | `spine-too-long` |
+| Contents entries | 20,000, at most 16 levels deep | entries past the limit are dropped and reported |
+| Entry name length | 512 bytes | `unsafe-entry-name` |
+
+The total is checked from the central directory before anything is
+inflated, so a ZIP bomb fails when the book is opened, not when its part is
+read. Each part is inflated into a buffer of exactly its declared size; a
+stream that tries to write more fails.
+
+## 6. Paths inside a book
+
+- Paths are resolved relative to the part that names them, after removing
+  the fragment and percent-decoding.
+- `.` and `..` segments are resolved. A path that climbs above the archive
+  root is refused.
+- A path that names no entry exactly is looked up again without regard to
+  ASCII letter case. If two entries match without regard to case, the exact
+  match wins; with no exact match the part is refused as ambiguous.
+- Absolute URLs (`http:`, `https:`, `mailto:` and others) never name a part.
+
+## 7. The place in a book
+
+- **Book key.** The place belongs to the book, not the file name or folder,
+  so it follows a moved or renamed file. The key is the FNV-1a 64-bit hash of
+  the package's unique identifier, a newline, and the bytes of the package
+  document. A changed package document is a different book.
+- **Place.** `v1;<spine index>;<element path>;<character offset>`, where the
+  element path is the child-element indexes from the chapter's `body` down to
+  the element that holds the first visible text, joined by `/`, and the
+  offset counts characters inside that element. It does not depend on text
+  size, window width or paged or scrolling view.
+- **Store.** One small text file per user, a line per book with the key, the
+  place and the time it was saved; at most 1,000 books, the oldest dropped
+  first. No text from the book is stored. Settings has a button that clears
+  the file.
+  - Windows: `%LOCALAPPDATA%\LeanBook\places.txt`
+  - Linux: `$XDG_STATE_HOME/leanbook/places.txt` (`~/.local/state` by default)
+
+## 8. Settings
+
+- Windows: `HKEY_CURRENT_USER\Software\LeanBook`.
+- Linux: `$XDG_CONFIG_HOME/leanbook/settings.ini`.
+- Saved values: `Theme` (system, light, dark, dim, dusk) and `Language`
+  (system, en, zh-CN, ja). Text options and views are added with their
+  features.
+- Test runs (any test hook) never read or write the user's settings.
+
+## 9. Test hooks and measurement
+
+| Flag | Effect |
+| --- | --- |
+| `--smoke-test [FILE]` | Opens its own window, waits for the reader, checks the page and exits 0 or 1. It never joins a running window and never saves settings. |
+| `--trace-timing` | Prints `LEANBOOK_TIMING <event> <ms since process start> [details]` lines. |
+| `--exit-after-render=MS` | Closes the window MS milliseconds after the first page is shown. |
+
+Timing events: `process-start`, `window-visible`, `webview-ready`,
+`reader-ready` (the reader page reported that it runs), and `rendered` (the
+first page of a book is on screen; with no book, the empty page).
+
+Measurements in each pull request come from CI runners and are labelled as
+such: time to a visible window, time to the first readable page, peak memory
+of the whole process tree, and the size of the Windows ZIP, each the median
+and range of at least five runs, next to LeanDoc 0.6.1 on the same runner.
+
+- Peak memory is the highest sum, over samples every 100 ms, of the private
+  memory of every process in the app's tree: private bytes on Windows
+  (the app and its WebView2 processes), and private memory (Private_Clean
+  plus Private_Dirty from `/proc/<pid>/smaps_rollup`) on Linux (the app and
+  its WebKit processes).
+- Books for measurement are made by a committed script: a small book, a
+  1,000-page book and an image-heavy book.

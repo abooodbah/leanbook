@@ -1,0 +1,115 @@
+#pragma once
+
+#include <gtk/gtk.h>
+#include <webkit/webkit.h>
+
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "core/ReaderSettings.h"
+
+namespace leanbook::linux_host {
+
+struct HostOptions {
+    bool smokeTest = false;
+    // Any test hook: settings are neither read nor saved.
+    bool testHook = false;
+    std::optional<unsigned> exitAfterRenderMs;
+};
+
+// The one LeanBook window. GApplication forwards a later launch's files here
+// through the "open" signal.
+class LinuxApp final {
+public:
+    static LinuxApp* Create(GtkApplication* application, const HostOptions& options,
+                            int* exitCode);
+
+    LinuxApp(const LinuxApp&) = delete;
+    LinuxApp& operator=(const LinuxApp&) = delete;
+
+    void OpenPaths(const std::vector<std::filesystem::path>& paths);
+    void Present();
+
+private:
+    LinuxApp(GtkApplication* application, const HostOptions& options, int* exitCode);
+    ~LinuxApp();
+
+    void Initialize();
+    void StartWebView();
+    void ConfigureWebView();
+    void NavigateToReader();
+
+    void HandleMessage(JSCValue* message);
+    void HandleScheme(WebKitURISchemeRequest* request);
+    void ServeAsset(WebKitURISchemeRequest* request, const std::string& path);
+    void RefuseRequest(std::string_view url);
+
+    void PostJson(const std::string& json);
+    void SendHost();
+    void SendTheme();
+    void SendEmpty();
+    void SendStatus(std::string_view message, std::string_view tone);
+
+    void LoadSettings();
+    void SaveSettings() const;
+    const char* InterfaceLanguage() const;
+    void ApplyWindowTheme();
+    bool SystemPrefersDark() const;
+
+    void StartSmokeProbe();
+    void CompleteSmoke(bool success, std::string_view detail);
+
+    static void OnWindowFinalized(gpointer data, GObject* object);
+    static void OnWindowMapped(GtkWidget* widget, gpointer data);
+    static void OnFilterSaved(GObject* source, GAsyncResult* result, gpointer data);
+    static void OnScheme(WebKitURISchemeRequest* request, gpointer data);
+    static void OnScriptMessage(WebKitUserContentManager* manager, JSCValue* value,
+                                gpointer data);
+    static gboolean OnDecidePolicy(WebKitWebView* view, WebKitPolicyDecision* decision,
+                                   WebKitPolicyDecisionType type, gpointer data);
+    static GtkWidget* OnCreateWebView(WebKitWebView* view, WebKitNavigationAction* action,
+                                      gpointer data);
+    static gboolean OnPermissionRequest(WebKitWebView* view, WebKitPermissionRequest* request,
+                                        gpointer data);
+    static void OnDownloadStarted(WebKitNetworkSession* session, WebKitDownload* download,
+                                  gpointer data);
+    static gboolean OnContextMenu(WebKitWebView* view, WebKitContextMenu* menu,
+                                  WebKitHitTestResult* hitTest, gpointer data);
+    static void OnLoadChanged(WebKitWebView* view, WebKitLoadEvent event, gpointer data);
+    static void OnSmokeProbeFinished(GObject* source, GAsyncResult* result, gpointer data);
+    static gboolean OnSmokeTimeout(gpointer data);
+    static gboolean OnExitAfterRender(gpointer data);
+    static void OnSystemThemeChanged(GObject* object, GParamSpec* spec, gpointer data);
+
+    GtkApplication* application_ = nullptr;
+    GtkWidget* window_ = nullptr;
+    GtkCssProvider* windowCss_ = nullptr;
+    WebKitWebView* webView_ = nullptr;
+    WebKitWebContext* webContext_ = nullptr;
+    WebKitNetworkSession* networkSession_ = nullptr;
+    WebKitUserContentManager* contentManager_ = nullptr;
+    WebKitUserContentFilterStore* filterStore_ = nullptr;
+
+    std::filesystem::path assetRoot_;
+    std::vector<std::filesystem::path> pendingPaths_;
+
+    settings::Theme theme_ = settings::Theme::System;
+    settings::Language language_ = settings::Language::System;
+    std::string systemLanguage_;
+
+    HostOptions options_;
+    int* exitCode_ = nullptr;
+    bool readerReady_ = false;
+    bool firstRenderSeen_ = false;
+    bool smokeComplete_ = false;
+    bool smokeProbeStarted_ = false;
+    guint smokeTimeout_ = 0;
+    guint exitTimer_ = 0;
+    std::uint64_t refusedRequests_ = 0;
+};
+
+}  // namespace leanbook::linux_host

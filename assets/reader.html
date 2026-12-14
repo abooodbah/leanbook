@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; frame-src 'self'; worker-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>LeanBook</title>
+    <link rel="stylesheet" href="/reader.css" />
+    <script src="/text.js" defer></script>
+    <script src="/reader.js" defer></script>
+  </head>
+  <body>
+    <header class="chrome" id="chrome">
+      <div class="topbar">
+        <div class="identity" role="group" aria-label="Current book" data-i18n-aria-label="app.currentBook">
+          <span class="wordmark" aria-hidden="true">LB</span>
+          <span class="file-copy">
+            <strong id="fileName">LeanBook</strong>
+            <span id="fileMeta" data-i18n="app.tagline">EPUB book reader</span>
+          </span>
+        </div>
+
+        <div class="toolbar" role="toolbar" aria-label="Reader controls" data-i18n-aria-label="toolbar.label">
+          <button id="themeButton" class="button button-ghost theme-button" type="button"><span id="themeSwatch" class="theme-swatch" data-swatch="system" aria-hidden="true"></span><span id="themeLabel" data-i18n="theme.system">System</span></button>
+          <button
+            id="settingsButton"
+            class="button button-ghost button-icon"
+            type="button"
+            aria-label="Settings and keyboard shortcuts"
+            data-i18n-aria-label="settings.buttonLabel"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="settingsPanel"
+            title="Settings and shortcuts (Ctrl+/)"
+            data-i18n-title="settings.buttonTitle"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M2 4h6M11 4h3M2 8h2M7 8h7M2 12h7M12 12h2" />
+              <circle cx="9.5" cy="4" r="1.5" />
+              <circle cx="5.5" cy="8" r="1.5" />
+              <circle cx="10.5" cy="12" r="1.5" />
+            </svg>
+          </button>
+          <button id="openButton" class="button button-primary-quiet" type="button" title="Open a book" data-i18n="open.button" data-i18n-title="open.title">Open</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="statePane" class="state-pane">
+      <div class="state-content" id="stateContent">
+        <p class="state-eyebrow" id="stateEyebrow">LeanBook</p>
+        <h1 id="stateTitle" data-i18n="empty.title">Read EPUB books without a library or an account.</h1>
+        <p id="stateMessage" class="state-message" data-i18n="empty.message">
+          Open an .epub file to read it here. LeanBook does not run scripts in
+          a book or fetch anything the book points to.
+        </p>
+        <div class="state-actions">
+          <button id="stateOpenButton" class="button button-primary" type="button" data-i18n="empty.openButton">Open a book</button>
+        </div>
+      </div>
+    </main>
+
+    <div
+      id="settingsPanel"
+      class="settings-panel"
+      role="dialog"
+      aria-modal="false"
+      aria-labelledby="settingsTitle"
+      hidden
+    >
+      <div class="settings-header">
+        <h2 id="settingsTitle" data-i18n="settings.title">Settings</h2>
+        <button id="settingsClose" class="panel-button" type="button" aria-label="Close settings" title="Close (Esc)" data-i18n-aria-label="settings.close" data-i18n-title="settings.closeTitle">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+        </button>
+      </div>
+
+      <fieldset class="settings-group">
+        <legend data-i18n="settings.theme">Theme</legend>
+        <label class="settings-choice"><input type="radio" name="settings-theme" value="system" /><span class="theme-swatch" data-swatch="system" aria-hidden="true"></span><span data-i18n="theme.system">System</span></label>
+        <label class="settings-choice"><input type="radio" name="settings-theme" value="light" /><span class="theme-swatch" data-swatch="light" aria-hidden="true"></span><span data-i18n="theme.light">Light</span></label>
+        <label class="settings-choice"><input type="radio" name="settings-theme" value="dark" /><span class="theme-swatch" data-swatch="dark" aria-hidden="true"></span><span data-i18n="theme.dark">Dark</span></label>
+        <label class="settings-choice"><input type="radio" name="settings-theme" value="dim" /><span class="theme-swatch" data-swatch="dim" aria-hidden="true"></span><span data-i18n="theme.dim">Dim</span></label>
+        <label class="settings-choice"><input type="radio" name="settings-theme" value="dusk" /><span class="theme-swatch" data-swatch="dusk" aria-hidden="true"></span><span data-i18n="theme.dusk">Dusk</span></label>
+      </fieldset>
+
+      <h3 class="settings-label" data-i18n="settings.shortcuts">Keyboard shortcuts</h3>
+      <div id="shortcutList" class="shortcut-list"></div>
+
+      <p id="settingsVersion" class="settings-version" hidden></p>
+    </div>
+
+    <div id="statusToast" class="status-toast" role="status" hidden></div>
+    <div id="liveStatus" class="visually-hidden" aria-live="polite"></div>
+  </body>
+</html>

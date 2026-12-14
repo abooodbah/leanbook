@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256" preserveAspectRatio="xMidYMid meet" role="img" aria-labelledby="title desc">
+  <title id="title">LeanBook</title>
+  <desc id="desc">An open book with a title line and lines of text on its two pages.</desc>
+  <rect width="64" height="64" rx="12" fill="#1a1917"/>
+  <path d="M7 16c8-3 17-3 24 2v34c-7-5-16-5-24-2z" fill="#faf9f7"/>
+  <path d="M57 16c-8-3-17-3-24 2v34c7-5 16-5 24-2z" fill="#faf9f7"/>
+  <path d="M31 18v34M33 18v34" fill="none" stroke="#d5cfc3" stroke-width="1"/>
+  <path d="M12 24h13" fill="none" stroke="#1d4ed8" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M12 31.5h14M12 37.5h14M12 43.5h10M38 24h14M38 30h14M38 36h14M38 42h10" fill="none" stroke="#1a1917" stroke-width="2.25" stroke-linecap="round"/>
+</svg>
