@@ -93,8 +93,10 @@ Built in step 3 (`src/core/Serve.*`, `assets/reader.js`).
 - Every URL in a chapter, a style attribute, a `<style>` element or a style
   sheet is resolved inside the book (section 6). One that names a part of a
   suitable type (a picture for `img`, a style sheet for `@import`) becomes
-  that part's URL; anything else, remote URLs included, becomes `url("")` or
-  is removed, so the reader never asks for it. `data:` pictures stay.
+  that part's URL; anything else, remote URLs included, is removed from
+  HTML and becomes the keyword `none` in CSS, so the reader never asks for
+  it. (`url("")` is not enough: Chromium records it as a resource.) `data:`
+  pictures stay.
 - Served types: chapters as `application/xhtml+xml`, style sheets as
   `text/css`, SVG pictures rewritten from the SVG allow list, PNG, JPEG, GIF,
   WebP and BMP pictures, and OpenType, TrueType, WOFF and WOFF2 fonts. Nothing

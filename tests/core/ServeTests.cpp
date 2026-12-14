@@ -186,18 +186,23 @@ void TestStyles() {
     Check(Has(body, "color: blue") && !Has(body, "example.com"),
           "style attributes keep their rules but lose remote URLs, however escaped");
     Check(Has(body, "url(\"/book/1/1/OEBPS/Styles/book.css\")"), "@import of a book style sheet is rewritten");
-    Check(Has(body, "url(\"/book/1/1/OEBPS/Images/Odd%20Name.png\" )"), "a book picture in CSS is rewritten");
-    Check(Has(body, "image-set(\"\" 1x)"), "image-set strings are URLs too");
+    Check(Has(body, "url(\"/book/1/1/OEBPS/Images/Odd%20Name.png\")"), "a book picture in CSS is rewritten");
+    Check(Has(body, "image-set(none 1x)"), "image-set strings are URLs too");
+    Check(Has(body, "@import none;") && !Has(body, "url(\"\")"),
+          "an unusable URL becomes none, never url(\"\"), which Chromium still records as a resource");
 
     Opened opened = BookWith("<p>x</p>", "",
                              {{"OEBPS/Styles/two.css",
                                "@font-face { font-family: A; src: url(../Fonts/a.otf), url(http://example.com/b.woff); }\n"
+                               "@font-face { font-family: B; src: src(http://example.com/c.woff); }\n"
                                "/* url(http://example.com/comment) */ div { content: \"url(http://kept-as-text)\"; }",
                                true}});
     const core::ServedPart css = Serve(opened, "OEBPS/Styles/two.css");
     Check(css.status == 200 && css.contentType == "text/css; charset=utf-8", "a style sheet is served as CSS");
-    Check(Has(css.body, "url(\"/book/1/1/OEBPS/Fonts/a.otf\")") && Has(css.body, "url(\"\")"),
-          "a style sheet's own URLs resolve from its folder; remote ones become url(\"\")");
+    Check(Has(css.body, "src: url(\"/book/1/1/OEBPS/Fonts/a.otf\"), none;"),
+          "a style sheet's own URLs resolve from its folder; remote ones become none");
+    Check(Has(css.body, "font-family: B; src: none;") && !Has(css.body, "c.woff"),
+          "src() without a string is not a URL and becomes none");
     Check(Has(css.body, "\"url(http://kept-as-text)\""), "a string that only looks like a URL stays text");
 }
 

@@ -72,6 +72,8 @@ private:
     void SkipWhitespace();
     void CopyComment();
     void ReadUrlFunction(bool quotedOnly);
+    // Skips the rest of a function, through the ")" that closes it.
+    void SkipToClosingParenthesis();
     void WriteUrl(std::string_view url, CssUrlUse use, bool asFunction);
 
     std::string_view css_;
@@ -188,8 +190,40 @@ void Scanner::CopyComment() {
     index_ = stop;
 }
 
+void Scanner::SkipToClosingParenthesis() {
+    int depth = 0;
+    while (index_ < css_.size()) {
+        const char character = css_[index_];
+        if (character == '/' && At(1, '*')) {
+            const std::size_t end = css_.find("*/", index_ + 2);
+            index_ = end == std::string_view::npos ? css_.size() : end + 2;
+        } else if (character == '"' || character == '\'') {
+            ReadString();
+        } else if (character == '\\' && ValidEscapeAt(index_)) {
+            index_ += 2;
+        } else if (character == '(') {
+            ++depth;
+            ++index_;
+        } else if (character == ')') {
+            ++index_;
+            if (depth-- == 0) {
+                return;
+            }
+        } else {
+            ++index_;
+        }
+    }
+}
+
 void Scanner::WriteUrl(std::string_view url, CssUrlUse use, bool asFunction) {
     const std::string target = rewrite_(url, use);
+    if (target.empty()) {
+        // A URL that names no usable part of the book becomes the keyword
+        // none: a browser never requests it and records nothing. Where none
+        // is not allowed, the browser drops that value or declaration.
+        output_ += "none";
+        return;
+    }
     if (asFunction) {
         output_ += "url(";
     }
@@ -214,16 +248,16 @@ void Scanner::ReadUrlFunction(bool quotedOnly) {
     SkipWhitespace();
     if (At(0, '"') || At(0, '\'')) {
         const std::string url = ReadString();
-        // Only the string is replaced; the closing parenthesis and anything
-        // before it are scanned as usual.
-        output_ += "url(";
-        WriteUrl(url, CssUrlUse::Any, false);
-        parens_.push_back(Paren::Other);
+        // A valid url() holds only its string; anything else before the ")"
+        // goes with it.
+        SkipToClosingParenthesis();
+        WriteUrl(url, CssUrlUse::Any, true);
         return;
     }
     if (quotedOnly) {
-        output_ += "url(";
-        parens_.push_back(Paren::Other);
+        // src() takes only a string; any other src() is not a URL.
+        SkipToClosingParenthesis();
+        WriteUrl(std::string_view(), CssUrlUse::Any, true);
         return;
     }
     // An unquoted URL token, up to ")". Quotes, "(" and control characters
