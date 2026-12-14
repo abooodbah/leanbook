@@ -22,6 +22,9 @@ that compare the two apps.
 | `src/core/HostJson.h` | LeanDoc `src/core/HostJson.h` | Renamed only. |
 | `src/core/Links.h`, `src/core/Links.cpp` | LeanDoc `src/core/Links.*` | Renamed only. |
 | `src/core/ReaderSettings.h` | LeanDoc `src/core/ReaderSettings.h` | Page colour removed; LeanBook has the five themes and the language. |
+| `src/core/Failure.h` | LeanDoc `src/core/Failure.h` | Renamed; book wording. |
+| `src/core/Zip.h`, `src/core/Zip.cpp` | LeanDoc `src/core/Zip.*` | Rewritten around a byte source, so a book is read from the file in place instead of being loaded whole. LeanBook's limits are checked when the book opens; adds the letter-case lookup. The CRC check is kept; the writer is not. |
+| `src/core/Xml.h`, `src/core/Xml.cpp` | LeanDoc `src/core/Xml.*` | The hardened pugixml set-up and the depth check kept. A DOCTYPE, which LeanDoc refused, is now accepted, without loading a DTD or expanding the book's entities. Adds the encoding step (UTF-16, byte order marks, Latin-1), the HTML named entities and the EPUB namespaces. |
 | `src/core/Json.h` | LeanDoc `src/core/DocCore.cpp` (`AppendJsonString`, `EscapeJsonString`, `IsPathWithin`) | Moved into a header of its own. |
 | `src/core/TestHooks.h` | LeanDoc `src/windows/TestHooks.h` and `src/linux/TestHooks.h` | One portable copy for both hosts, with an argument parser. |
 | `src/core/HostRules.h` | LeanDoc `src/windows/App.cpp` (`AssetPath`, `AssetContentType`) and `src/core/ReaderSettings.h` (`IsReaderUrl`) | Shared by both hosts; adds the rule that refuses every request outside the app origin. |
@@ -41,6 +44,9 @@ that compare the two apps.
 | `scripts/Get-WebView2Sdk.ps1` | LeanDoc `scripts/Get-WebView2Sdk.ps1` | Unchanged; same pinned SDK and hash. |
 | `scripts/build-brand-assets.mjs` | LeanDoc `scripts/build-brand-assets.mjs` | Renders LeanBook's mark; no macOS icon yet. |
 | `cmake/Hosts.cmake`, `cmake/leanbook-version.h.in`, `CMakeLists.txt`, `src/core/CMakeLists.txt` | LeanDoc's CMake files | LeanBook's targets and tests. |
+| `tests/core/TestZip.h`, `tests/core/TestZip.cpp` | LeanDoc `tests/core/TestZip.*` | The ZIP writer kept; the Word helpers replaced with EPUB ones. |
+| `tests/core/FuzzOpen.cpp` | LeanDoc `tests/core/FuzzOpen.cpp` | The libFuzzer entry point kept; now opens books and reads every part. |
+| `third_party/miniz/*`, `third_party/pugixml/*` | LeanDoc `third_party/` | The code and licence files unchanged; the READMEs rewritten for LeanBook. |
 | `tests/hosts/HostLogicTests.cpp` | LeanDoc `tests/hosts/HostLogicTests.cpp` | The checks for the copied headers, plus the request rules and the hook parser. |
 | `THIRD_PARTY_NOTICES.md` | LeanDoc `THIRD_PARTY_NOTICES.md` | Only the parts LeanBook ships. |
 | `.github/workflows/build.yml` | LeanDoc `.github/workflows/build.yml` | Windows and Linux jobs only, with the measurements. |
@@ -48,12 +54,14 @@ that compare the two apps.
 ## Written for LeanBook
 
 `brand/leanbook-mark.svg` and the icons made from it, `docs/SPEC.md`,
-`tests/policy/check-names.mjs`, `tests/reader/*.test.mjs`, and
-`tests/perf/*`.
+`tests/policy/check-names.mjs`, `tests/reader/*.test.mjs`, `tests/perf/*`,
+and in step 2 the EPUB core: `src/core/Epub.*`, `ByteSource.*`, `Paths.*`,
+`Entities.*` (with `scripts/write-entity-table.py`), `Sha1.*`, `Limits.h`,
+`tools/inspect/main.cpp`, `tests/core/CoreTests.cpp` and
+`tests/fixtures/*`.
 
 ## Not copied
 
 The Word core (`DocCore`, `Word`, `Odt`, `Cfb`), the editor choice, the
-update check, the first-run panel (`FirstRun.h`) and `WindowFrame.h` (macOS
-only). The ZIP reader and the XML parser (`Zip.*`, `Xml.*`, `Failure.h`) and
-the third-party miniz and pugixml come with the EPUB core in step 2.
+update check, the first-run panel (`FirstRun.h`), `WindowFrame.h` (macOS
+only), `InterfaceText.h`, and LeanDoc's Word test corpus and its scripts.

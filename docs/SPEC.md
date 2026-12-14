@@ -96,19 +96,67 @@ breaks a limit is never shown in part.
 
 The total is checked from the central directory before anything is
 inflated, so a ZIP bomb fails when the book is opened, not when its part is
-read. Each part is inflated into a buffer of exactly its declared size; a
-stream that tries to write more fails.
+read. The ratio of every entry is checked at the same time. Each part is
+inflated into a buffer of exactly its declared size; a stream that tries to
+write more fails, and so does a part whose CRC does not match.
+
+### Errors, problems and notices
+
+The core reports three kinds of finding. Each has a stable code; the reader
+turns codes into words from its string table.
+
+- **Errors** stop the book from opening. `too-large`, `read-failed`,
+  `not-a-book` (not a ZIP), `corrupt-zip`, `too-many-entries`,
+  `unsafe-entry-name`, `duplicate-entry` (two entries with the same name),
+  `book-too-large`, `compression-ratio`, `missing-container`,
+  `missing-package`, `xml-malformed` and `xml-too-deep` (in the container or
+  package document), `empty-spine`, `spine-too-long`, and `drm`.
+  Reading one part can fail with `missing-part`, `part-too-large`,
+  `compression-ratio`, `encrypted-entry` or `corrupt-zip`; the rest of the
+  book still opens.
+- **Problems** name one spine item that cannot be shown, so the reader can
+  say which chapter: `missing-part`, `not-content` (not XHTML or SVG, and no
+  fallback that is) and `ambiguous-part` (section 6).
+- **Notices** let the book open with a note: `fixed-layout`,
+  `obfuscated-fonts` (restored, see Fonts below), `contents-from-spine` (no nav and
+  no NCX; the entries have no titles and the reader numbers them) and
+  `contents-truncated`.
+
+### DRM
+
+A book is protected when `META-INF/encryption.xml` names any algorithm
+other than the two font obfuscation methods, or when it has
+`META-INF/license.lcpl` (Readium LCP) or `META-INF/sinf.xml` (Apple). The
+core then stops with `drm` and reads nothing else. It never tries to decrypt.
+
+### Fonts
+
+Fonts obfuscated with the IDPF method (`http://www.idpf.org/2008/embedding`,
+the SHA-1 of the unique identifier with white space removed, over the first
+1,040 bytes) or the Adobe method (`http://ns.adobe.com/pdf/enc#RC`, the 16
+bytes of the `urn:uuid` identifier, over the first 1,024 bytes) are restored
+when the part is read. The book itself is not changed.
 
 ## 6. Paths inside a book
 
-- Paths are resolved relative to the part that names them, after removing
-  the fragment and percent-decoding.
+- Paths are resolved relative to the part that names them. Surrounding white
+  space is trimmed, the fragment is kept apart, and a query is dropped. An
+  empty path names the part itself; a path that starts with `/` starts at the
+  archive root.
+- Each segment is percent-decoded on its own. A segment that decodes to
+  contain `/`, `\` or a NUL is refused, so an encoded slash cannot add a
+  segment.
 - `.` and `..` segments are resolved. A path that climbs above the archive
-  root is refused.
+  root is refused, and so is a path that ends in a folder.
 - A path that names no entry exactly is looked up again without regard to
   ASCII letter case. If two entries match without regard to case, the exact
   match wins; with no exact match the part is refused as ambiguous.
-- Absolute URLs (`http:`, `https:`, `mailto:` and others) never name a part.
+- Absolute URLs (`http:`, `https:`, `mailto:` and others) and
+  network-path references (`//host/...`) never name a part.
+- Entry names in the archive are checked when the book opens: no leading
+  `/`, no backslash, no NUL, no `..` segment, no drive letter such as `C:`
+  at the start of a segment, and at most 512 bytes. A book with such a name
+  fails with `unsafe-entry-name`.
 
 ## 7. The place in a book
 
@@ -159,5 +207,7 @@ and range of at least five runs, next to LeanDoc 0.6.1 on the same runner.
   (the app and its WebView2 processes), and private memory (Private_Clean
   plus Private_Dirty from `/proc/<pid>/smaps_rollup`) on Linux (the app and
   its WebKit processes).
-- Books for measurement are made by a committed script: a small book, a
-  1,000-page book and an image-heavy book.
+- Books for measurement are made by `tests/fixtures/make_books.py`: a small
+  book (`small.epub`, three chapters and a cover), a 1,000-page book
+  (`thousand-pages.epub`, about 300,000 words) and an image-heavy book
+  (`image-heavy.epub`, 24 pictures of 1000 by 680 pixels, about 30 MB).

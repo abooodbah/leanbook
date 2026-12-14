@@ -5,16 +5,75 @@ below. Their licences apply to those components only.
 
 | Component | Version | Licence | Shipped as | Source |
 | --- | --- | --- | --- | --- |
+| miniz | 3.1.2 | MIT | compiled into the core of every build | https://github.com/richgel999/miniz |
+| pugixml | 1.16 | MIT | compiled into the core of every build | https://github.com/zeux/pugixml |
 | IBM Plex Sans | @fontsource/ibm-plex-sans 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-sans-latin-{400,500,600}-normal.woff2` | https://github.com/IBM/plex |
 | IBM Plex Serif | @fontsource/ibm-plex-serif 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-serif-latin-600-normal.woff2` | https://github.com/IBM/plex |
 | IBM Plex Mono | @fontsource/ibm-plex-mono 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-mono-latin-400-normal.woff2` | https://github.com/IBM/plex |
 | Microsoft WebView2 SDK and Loader | 1.0.4078.44 | BSD-3-Clause style (Microsoft) | `WebView2Loader.dll` in the Windows ZIP only | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
 
-The font files are copied unmodified from the npm packages pinned in
-`package-lock.json` by `scripts/stage-runtime-assets.mjs`. The Linux host
+miniz and pugixml are kept unchanged in `third_party/`, each with its
+licence file. The font files are copied unmodified from the npm packages
+pinned in `package-lock.json` by `scripts/stage-runtime-assets.mjs`. The Linux host
 links only system libraries (GTK 4, WebKitGTK 6.0, GLib), which LeanBook does
 not ship. The Microsoft Edge WebView2 Runtime is part of Windows or installed
 by the user and is not shipped either.
+
+## miniz 3.1.2
+
+Source: https://github.com/richgel999/miniz
+Licence: MIT
+
+Copyright 2013-2014 RAD Game Tools and Valve Software
+Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
+
+All Rights Reserved.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+## pugixml 1.16
+
+Source: https://github.com/zeux/pugixml
+Licence: MIT
+
+Copyright (c) 2006-2026 Arseny Kapoulkine
+
+Permission is hereby granted, free of charge, to any person
+obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without
+restriction, including without limitation the rights to use,
+copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the
+Software is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice shall be
+included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+OTHER DEALINGS IN THE SOFTWARE.
 
 ## IBM Plex Sans, Serif and Mono 5.3.0
 
@@ -125,7 +184,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 ## Microsoft WebView2 SDK and Loader 1.0.4078.44
 
 Source package: https://www.nuget.org/packages/Microsoft.Web.WebView2
-License: BSD-3-Clause style (Microsoft)
+Licence: BSD-3-Clause style (Microsoft)
 Copyright (C) Microsoft Corporation. All rights reserved.
 
 Redistribution and use in source and binary forms, with or without
