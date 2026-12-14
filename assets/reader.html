@@ -45,12 +45,35 @@
               <circle cx="10.5" cy="12" r="1.5" />
             </svg>
           </button>
-          <button id="openButton" class="button button-primary-quiet" type="button" title="Open a book" data-i18n="open.button" data-i18n-title="open.title">Open</button>
+          <button id="openButton" class="button button-primary-quiet" type="button" title="Open a book (Ctrl+O)" data-i18n="open.button" data-i18n-title="open.title">Open</button>
         </div>
       </div>
     </header>
 
-    <main id="statePane" class="state-pane">
+    <div id="readerPane" class="reader" hidden>
+      <nav id="contents" class="outline" aria-label="Contents" data-i18n-aria-label="contents.label">
+        <div class="outline-head">
+          <span class="outline-label" id="contentsLabel" data-i18n="contents.title">Contents</span>
+          <button id="contentsToggle" class="panel-button" type="button" aria-expanded="true" aria-controls="contentsList" aria-label="Hide contents" title="Hide contents" data-i18n-aria-label="contents.hide" data-i18n-title="contents.hide">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4" /></svg>
+          </button>
+        </div>
+        <ol id="contentsList" class="outline-list" aria-labelledby="contentsLabel"></ol>
+      </nav>
+      <main id="docScroller" class="doc-scroller" tabindex="0" aria-label="Book" data-i18n-aria-label="book.label">
+        <div id="chapterNote" class="chapter-note" role="note" hidden></div>
+        <div id="chapterSheet" class="chapter-sheet">
+          <iframe id="chapterFrame" class="chapter-frame" sandbox="allow-same-origin allow-scripts" referrerpolicy="no-referrer" scrolling="no" title="Chapter" data-i18n-title="chapter.frameTitle"></iframe>
+        </div>
+        <nav id="chapterNav" class="chapter-nav" aria-label="Chapters" data-i18n-aria-label="chapter.navLabel">
+          <button id="previousChapter" class="button button-secondary" type="button" data-i18n="chapter.previous">Previous chapter</button>
+          <span id="chapterPosition" class="chapter-position"></span>
+          <button id="nextChapter" class="button button-secondary" type="button" data-i18n="chapter.next">Next chapter</button>
+        </nav>
+      </main>
+    </div>
+
+    <main id="statePane" class="state-pane" hidden>
       <div class="state-content" id="stateContent">
         <p class="state-eyebrow" id="stateEyebrow">LeanBook</p>
         <h1 id="stateTitle" data-i18n="empty.title">Read EPUB books without a library or an account.</h1>

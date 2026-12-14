@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "core/Library.h"
 #include "core/ReaderSettings.h"
 
 namespace leanbook::linux_host {
@@ -19,6 +20,7 @@ struct HostOptions {
     // Any test hook: settings are neither read nor saved.
     bool testHook = false;
     std::optional<unsigned> exitAfterRenderMs;
+    std::string screenshotPath;
 };
 
 // The one LeanBook window. GApplication forwards a later launch's files here
@@ -46,7 +48,11 @@ private:
     void HandleMessage(JSCValue* message);
     void HandleScheme(WebKitURISchemeRequest* request);
     void ServeAsset(WebKitURISchemeRequest* request, const std::string& path);
+    void ServeBookPart(WebKitURISchemeRequest* request, const std::string& path);
     void RefuseRequest(std::string_view url);
+    void OpenBook(const std::filesystem::path& path);
+    void ChooseBooks();
+    void OpenExternal(std::string_view url);
 
     void PostJson(const std::string& json);
     void SendHost();
@@ -62,6 +68,7 @@ private:
 
     void StartSmokeProbe();
     void CompleteSmoke(bool success, std::string_view detail);
+    void TakeScreenshot();
 
     static void OnWindowFinalized(gpointer data, GObject* object);
     static void OnWindowMapped(GtkWidget* widget, gpointer data);
@@ -81,6 +88,10 @@ private:
                                   WebKitHitTestResult* hitTest, gpointer data);
     static void OnLoadChanged(WebKitWebView* view, WebKitLoadEvent event, gpointer data);
     static void OnSmokeProbeFinished(GObject* source, GAsyncResult* result, gpointer data);
+    static void OnOpenDialogFinished(GObject* source, GAsyncResult* result, gpointer data);
+    static void OnSnapshotFinished(GObject* source, GAsyncResult* result, gpointer data);
+    static gboolean OnScreenshotDelay(gpointer data);
+    static gboolean OnSmokeVerdict(gpointer data);
     static gboolean OnSmokeTimeout(gpointer data);
     static gboolean OnExitAfterRender(gpointer data);
     static void OnSystemThemeChanged(GObject* object, GParamSpec* spec, gpointer data);
@@ -96,6 +107,7 @@ private:
 
     std::filesystem::path assetRoot_;
     std::vector<std::filesystem::path> pendingPaths_;
+    core::Library library_;
 
     settings::Theme theme_ = settings::Theme::System;
     settings::Language language_ = settings::Language::System;
@@ -109,6 +121,10 @@ private:
     bool smokeProbeStarted_ = false;
     guint smokeTimeout_ = 0;
     guint exitTimer_ = 0;
+    guint screenshotTimer_ = 0;
+    bool screenshotTaken_ = false;
+    bool dialogOpen_ = false;
+    std::string smokeProbe_;
     std::uint64_t refusedRequests_ = 0;
 };
 

@@ -7,6 +7,12 @@
 //   --smoke-test [FILE]     open a window of its own, check the page, exit 0 or 1
 //   --trace-timing          print "LEANBOOK_TIMING <event> <ms> [details]" lines
 //   --exit-after-render=MS  close the window MS ms after the first page shows
+//   --screenshot=FILE       save a PNG of the window once the first page shows,
+//                           then close it
+//
+// In any test run the environment variables LEANBOOK_TEST_THEME and
+// LEANBOOK_TEST_LANGUAGE choose the theme and language, since the user's
+// settings are not read.
 //
 // Every hook is inert unless its flag is given.
 
@@ -21,6 +27,7 @@ namespace leanbook::test_hooks {
 constexpr std::string_view kSmokeTestFlag = "--smoke-test";
 constexpr std::string_view kTraceTimingFlag = "--trace-timing";
 constexpr std::string_view kExitAfterRenderFlag = "--exit-after-render=";
+constexpr std::string_view kScreenshotFlag = "--screenshot=";
 
 // Accepts 0 to 600000 milliseconds written as plain decimal digits.
 inline std::optional<unsigned> ParseExitAfterRender(std::string_view argument) {
@@ -64,6 +71,7 @@ struct Arguments {
     bool smokeTest = false;
     bool traceTiming = false;
     std::optional<unsigned> exitAfterRenderMs;
+    std::string screenshotPath;  // empty when not asked for
     // Set by any hook flag, even one whose value cannot be read, so a test
     // run never touches the user's settings.
     bool testHook = false;
@@ -98,6 +106,11 @@ inline Arguments ParseArguments(const std::vector<std::string>& arguments) {
         }
         if (argument.rfind(kExitAfterRenderFlag, 0) == 0) {
             parsed.exitAfterRenderMs = ParseExitAfterRender(argument);
+            parsed.testHook = true;
+            continue;
+        }
+        if (argument.rfind(kScreenshotFlag, 0) == 0) {
+            parsed.screenshotPath = argument.substr(kScreenshotFlag.size());
             parsed.testHook = true;
             continue;
         }

@@ -43,37 +43,69 @@ accounts.
   reloaded book can never be read through an old URL.
 - Every response carries `X-Content-Type-Options: nosniff` and
   `Cache-Control: no-store`.
-- **Windows** registers a WebResourceRequested filter for every URL (`*`),
-  answers the app origin itself, and answers anything else with 403 without
-  contacting the network. Navigation away from the reader page is cancelled;
-  new windows, downloads and permission requests are refused.
+- **Windows** registers a WebResourceRequested filter for every URL (`*`)
+  and every source (page, frames and workers), answers the app origin
+  itself, and answers anything else with 403 without contacting the network.
+  Navigation away from the reader page is cancelled; new windows, downloads
+  and permission requests are refused.
 - **Linux** registers the `leanbook` scheme, installs a WebKit content filter
   that blocks every URL that is not `leanbook:` (or `about:blank`), points the
   network session's proxy at a closed local port as a second barrier, refuses
   navigation away from the reader page, new windows, downloads and permission
   requests.
+- The only navigations allowed are the reader page, `about:blank`, and a
+  chapter under `book/` in the chapter frame.
+- A web link in a book opens in the user's browser only when it is clicked:
+  the reader asks the host, and the host opens it only after
+  `NormalizeExternalLink` (http, https with a host, or mailto) accepts it.
 - Both hosts count refused requests. With a test hook they print each one as
   `LEANBOOK_BLOCKED <url>`.
 
 ## 4. Chapter isolation
 
-Decided now, built in step 3. Recorded here so the core and hosts are built
-for it from the start.
+Built in step 3 (`src/core/Serve.*`, `assets/reader.js`).
 
 - A chapter is shown in an `<iframe>` whose `sandbox` attribute is
-  `allow-same-origin` and nothing else: no scripts, forms, pop-ups, modal
-  dialogs, top navigation or downloads. The reader's own page can reach the
-  frame's document to lay it out, page it, search it and track the place; the
-  frame can run nothing.
+  `allow-same-origin allow-scripts` and nothing else: no forms, pop-ups,
+  modal dialogs, top navigation or downloads. The reader's own page reaches
+  the frame's document to lay it out, follow its links, search it and track
+  the place.
+- `allow-scripts` is there for the reader's own listeners, not the book's
+  scripts. WebKitGTK does not run event listeners that the reader page adds
+  to a frame sandboxed without it, so links and keys in a chapter would do
+  nothing on Linux (checked in step 3; Chromium runs them either way). The
+  book still runs nothing: the core removes every script and handler, and
+  every chapter is served with `script-src 'none'`. The smoke probe adds a
+  script to each chapter it opens and fails if that script runs
+  (`src/core/SmokeProbe.h`).
 - Book parts are served with this Content Security Policy header:
   `default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:;
   font-src 'self'; script-src 'none'; object-src 'none'; frame-src 'none';
   form-action 'none'; base-uri 'none'; media-src 'none'; connect-src 'none'`.
 - The core rewrites every chapter before it is served: elements and
-  attributes from an allow list only, so scripts,
-  event handlers, forms, embedded frames, objects and plug-ins never reach the
-  page. Links inside the book point to the book part URL; links outside it
-  become external links that open in the user's browser only on a click.
+  attributes from an allow list only, so scripts, event handlers, forms,
+  embedded frames, objects and plug-ins never reach the page. An element
+  outside the list keeps its text (an object's or video's fallback) unless it
+  is one that only runs, loads or collects something, which goes with its
+  content. Links inside the book point to the book part URL and are marked
+  `data-leanbook-link="internal"`; web links keep their address and are
+  marked `external`; any other scheme loses its `href`.
+- Every URL in a chapter, a style attribute, a `<style>` element or a style
+  sheet is resolved inside the book (section 6). One that names a part of a
+  suitable type (a picture for `img`, a style sheet for `@import`) becomes
+  that part's URL; anything else, remote URLs included, becomes `url("")` or
+  is removed, so the reader never asks for it. `data:` pictures stay.
+- Served types: chapters as `application/xhtml+xml`, style sheets as
+  `text/css`, SVG pictures rewritten from the SVG allow list, PNG, JPEG, GIF,
+  WebP and BMP pictures, and OpenType, TrueType, WOFF and WOFF2 fonts. Nothing
+  else is served: no scripts, audio, video, package or container files.
+- A chapter that is not well-formed is shown as far as it could be read,
+  with `data-leanbook-broken` on its root, and the reader names it above the
+  chapter. A spine item the book lacks is named the same way. The rest of the
+  book reads normally.
+- In the dark themes the reader sets the chapter's text, link and border
+  colours and clears its backgrounds, with `!important`, so text stays
+  readable. Pictures are left as they are.
 - A book's styles apply inside its frame only. They cannot restyle or cover
   the reader's controls, which are in another document.
 
@@ -192,10 +224,17 @@ when the part is read. The book itself is not changed.
 | `--smoke-test [FILE]` | Opens its own window, waits for the reader, checks the page and exits 0 or 1. It never joins a running window and never saves settings. |
 | `--trace-timing` | Prints `LEANBOOK_TIMING <event> <ms since process start> [details]` lines. |
 | `--exit-after-render=MS` | Closes the window MS milliseconds after the first page is shown. |
+| `--screenshot=FILE` | Saves a PNG of the web view 400 ms after the first page is shown, then closes the window. |
+
+In a test run, `LEANBOOK_TEST_THEME` and `LEANBOOK_TEST_LANGUAGE` choose the
+theme and the language, and `LEANBOOK_SMOKE_EXPECT` (`book`, `error` or
+`empty`) the state the smoke test expects. A web link the reader asks the
+host to open is printed as `LEANBOOK_EXTERNAL <url>` instead of opened.
 
 Timing events: `process-start`, `window-visible`, `webview-ready`,
 `reader-ready` (the reader page reported that it runs), and `rendered` (the
-first page of a book is on screen; with no book, the empty page).
+first chapter of a book has loaded in its frame and been sized; with no
+book, the empty page; with a book that cannot be opened, the error page).
 
 Measurements in each pull request come from CI runners and are labelled as
 such: time to a visible window, time to the first readable page, peak memory

@@ -29,6 +29,7 @@ enum class Ns : unsigned char {
     Svg,        // SVG
     Xlink,      // XLink (SVG image references)
     Xml,        // the xml: prefix (xml:lang)
+    MathMl,     // MathML
 };
 
 Ns NamespaceFromUri(std::string_view uri);
@@ -82,6 +83,12 @@ void PrepareXmlSource(std::string& source);
 // stay as text). Element depth is bounded and duplicate attributes are
 // refused.
 bool ParseXmlPart(XmlPart& part, const Limits& limits, Failure& failure);
+
+// Parses a chapter the same way, but keeps what was read before an error, so
+// a broken chapter can still show its first part. Returns false only when
+// not even a root element was read. *complete is false when anything was
+// wrong: an error, nesting deeper than the limit, or a repeated attribute.
+bool ParseXmlPartial(XmlPart& part, const Limits& limits, bool* complete);
 
 // The value of the first attribute in `ns` with local name `local`.
 pugi::xml_attribute FindAttribute(const NsScope& scope, pugi::xml_node element, Ns ns,

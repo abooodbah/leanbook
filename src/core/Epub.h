@@ -108,6 +108,10 @@ public:
     // The archive entry a path names, as ReadPart would find it, or "".
     std::string ResolvePart(std::string_view path) const;
 
+    // The media type of an archive entry: the manifest's, or one from the
+    // file name's extension. Lower case, without parameters.
+    std::string MediaTypeOf(std::string_view entryName) const;
+
     // Internal to the core.
     struct State;
     explicit Book(std::unique_ptr<State> state);

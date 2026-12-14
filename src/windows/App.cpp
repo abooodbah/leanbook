@@ -16,6 +16,8 @@
 #include "core/HostJson.h"
 #include "core/HostRules.h"
 #include "core/Json.h"
+#include "core/Links.h"
+#include "core/SmokeProbe.h"
 #include "leanbook-version.h"
 #include "resource.h"
 
@@ -33,7 +35,11 @@ constexpr ULONGLONG kMaximumAssetBytes = 16ull * 1024ull * 1024ull;
 constexpr UINT_PTR kSmokeTimer = 1;
 constexpr UINT_PTR kExitAfterRenderTimer = 2;
 constexpr UINT_PTR kWebViewStartTimer = 3;
+constexpr UINT_PTR kScreenshotTimer = 4;
+constexpr UINT_PTR kSmokeVerdictTimer = 5;
 constexpr UINT kSmokeTimeoutMs = 60000;
+// Asks the window to show the open dialog outside a WebView2 callback.
+constexpr UINT kChooseBooksMessage = WM_APP + 1;
 
 // A static reader needs no GPU rasterization, and the network service can
 // run in the browser process because the host answers every request itself.
@@ -131,7 +137,8 @@ int LeanBookApp::Run(HINSTANCE instance, int showCommand) {
     if (shouldUninitialize) {
         CoUninitialize();
     }
-    return options_.smokeTest ? exitCode_ : static_cast<int>(message.wParam);
+    return options_.smokeTest || !options_.screenshotPath.empty() ? exitCode_
+                                                                  : static_cast<int>(message.wParam);
 }
 
 bool LeanBookApp::CreateMainWindow(int showCommand) {
@@ -210,7 +217,16 @@ LRESULT LeanBookApp::HandleWindowMessage(UINT message, WPARAM wParam, LPARAM lPa
                 if (!webViewStarted_) {
                     WebViewStartFailed();
                 }
+            } else if (wParam == kScreenshotTimer) {
+                KillTimer(window_, kScreenshotTimer);
+                TakeScreenshot();
+            } else if (wParam == kSmokeVerdictTimer) {
+                KillTimer(window_, kSmokeVerdictTimer);
+                FinishSmokeProbe();
             }
+            return 0;
+        case kChooseBooksMessage:
+            ChooseBooks();
             return 0;
         case WM_COPYDATA:
             return ReceiveOpenRequest(reinterpret_cast<const COPYDATASTRUCT*>(lParam)) ? TRUE
@@ -227,6 +243,8 @@ LRESULT LeanBookApp::HandleWindowMessage(UINT message, WPARAM wParam, LPARAM lPa
             KillTimer(window_, kSmokeTimer);
             KillTimer(window_, kExitAfterRenderTimer);
             KillTimer(window_, kWebViewStartTimer);
+            KillTimer(window_, kScreenshotTimer);
+            KillTimer(window_, kSmokeVerdictTimer);
             if (controller_ != nullptr) {
                 controller_->Close();
             }
@@ -471,9 +489,17 @@ void LeanBookApp::ConfigureWebView() {
     }
 
     // Every request is answered by the host (docs/SPEC.md section 3): the app
-    // origin from the assets folder, anything else refused without touching
-    // the network.
-    webView_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+    // origin from the assets folder and the open book, anything else refused
+    // without touching the network. The newer call covers the chapter frame
+    // and any worker as well as the page.
+    ComPtr<ICoreWebView2_22> webView22;
+    if (SUCCEEDED(webView_.As(&webView22))) {
+        webView22->AddWebResourceRequestedFilterWithRequestSourceKinds(
+            L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+            COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL);
+    } else {
+        webView_->AddWebResourceRequestedFilter(L"*", COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL);
+    }
     webView_->add_WebResourceRequested(
         Callback<ICoreWebView2WebResourceRequestedEventHandler>(
             [this](ICoreWebView2*, ICoreWebView2WebResourceRequestedEventArgs* arguments)
@@ -532,6 +558,25 @@ void LeanBookApp::HandleRequest(ICoreWebView2WebResourceRequestedEventArgs* argu
     if (!host_rules::IsAppRequest(uri, kOrigin)) {
         RefuseRequest(uri);
         respond(nullptr, 403, L"Forbidden", commonHeaders);
+        return;
+    }
+    const std::optional<std::string> path = host_rules::PathOnOrigin(uri, kOrigin);
+    if (path && host_rules::StartsWithIgnoringCase(*path, host_rules::kBookPrefix)) {
+        const std::wstring policy =
+            L"Content-Security-Policy: " + Utf8ToWide(core::kBookPartPolicy) + L"\r\n" + commonHeaders;
+        const core::ServedPart served = isGet ? library_.Serve(*path) : core::ServedPart{};
+        if (served.status != 200 || served.body.size() > 0x7FFFFFFFu) {
+            respond(nullptr, 404, L"Not Found", policy);
+            return;
+        }
+        ComPtr<IStream> stream;
+        stream.Attach(SHCreateMemStream(reinterpret_cast<const BYTE*>(served.body.data()),
+                                        static_cast<UINT>(served.body.size())));
+        if (stream == nullptr) {
+            respond(nullptr, 404, L"Not Found", policy);
+            return;
+        }
+        respond(stream.Get(), 200, L"OK", L"Content-Type: " + Utf8ToWide(served.contentType) + L"\r\n" + policy);
         return;
     }
     const std::string asset = host_rules::AssetPath(uri, kOrigin);
@@ -596,11 +641,72 @@ bool LeanBookApp::ReceiveOpenRequest(const COPYDATASTRUCT* data) {
 }
 
 void LeanBookApp::OpenBooks(const std::vector<std::wstring>& paths) {
-    // Reading books arrives with the EPUB core and the reader (steps 2 and 3).
-    pendingPaths_.insert(pendingPaths_.end(), paths.begin(), paths.end());
-    if (readerReady_ && !paths.empty()) {
-        SendStatus("This version of LeanBook cannot open books yet.", "warning");
+    // Books named before the reader runs wait for it.
+    if (!readerReady_) {
+        pendingPaths_.insert(pendingPaths_.end(), paths.begin(), paths.end());
+        return;
     }
+    for (const std::wstring& path : paths) {
+        OpenBook(path);
+    }
+}
+
+void LeanBookApp::OpenBook(const std::wstring& path) {
+    const std::string name = WideToUtf8(std::filesystem::path(path).filename().wstring());
+    PostJson(library_.Open(OpenBookFile(path), name));
+}
+
+void LeanBookApp::ChooseBooks() {
+    if (dialogOpen_) {
+        return;
+    }
+    ComPtr<IFileOpenDialog> dialog;
+    if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
+                                IID_PPV_ARGS(&dialog)))) {
+        return;
+    }
+    DWORD flags = 0;
+    dialog->GetOptions(&flags);
+    dialog->SetOptions(flags | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT);
+    const COMDLG_FILTERSPEC filters[] = {{L"EPUB books (*.epub)", L"*.epub"}};
+    dialog->SetFileTypes(1, filters);
+    dialog->SetTitle(L"Open a book");
+    dialogOpen_ = true;
+    const HRESULT shown = dialog->Show(window_);
+    dialogOpen_ = false;
+    if (FAILED(shown)) {
+        return;  // cancelled
+    }
+    ComPtr<IShellItemArray> items;
+    if (FAILED(dialog->GetResults(&items))) {
+        return;
+    }
+    DWORD count = 0;
+    items->GetCount(&count);
+    std::vector<std::wstring> paths;
+    for (DWORD index = 0; index < count; ++index) {
+        ComPtr<IShellItem> item;
+        LPWSTR raw = nullptr;
+        if (SUCCEEDED(items->GetItemAt(index, &item)) &&
+            SUCCEEDED(item->GetDisplayName(SIGDN_FILESYSPATH, &raw))) {
+            paths.push_back(TakeString(raw));
+        }
+    }
+    OpenBooks(paths);
+}
+
+// A web link from a book opens in the user's browser, and only after a click
+// in the reader. In a test run it is printed instead.
+void LeanBookApp::OpenExternal(std::string_view url) {
+    const std::optional<std::string> link = core::NormalizeExternalLink(url);
+    if (!link) {
+        return;
+    }
+    if (options_.testHook) {
+        WriteStandardOutput("LEANBOOK_EXTERNAL " + *link + "\n");
+        return;
+    }
+    ShellExecuteW(window_, L"open", Utf8ToWide(*link).c_str(), nullptr, nullptr, SW_SHOWNORMAL);
 }
 
 // Messages -----------------------------------------------------------------------
@@ -622,9 +728,12 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
         TraceTiming("reader-ready");
         SendHost();
         SendTheme();
-        SendEmpty();
-        if (!pendingPaths_.empty()) {
-            SendStatus("This version of LeanBook cannot open books yet.", "warning");
+        if (pendingPaths_.empty()) {
+            SendEmpty();
+        } else {
+            const std::vector<std::wstring> paths = std::move(pendingPaths_);
+            pendingPaths_.clear();
+            OpenBooks(paths);
         }
     } else if (type == "rendered") {
         if (!firstRenderSeen_) {
@@ -632,6 +741,10 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
             TraceTiming("rendered", "state=" + host_json::GetString(*parsed, "state").value_or(""));
             if (options_.exitAfterRenderMs) {
                 SetTimer(window_, kExitAfterRenderTimer, *options_.exitAfterRenderMs, nullptr);
+            }
+            if (!options_.screenshotPath.empty()) {
+                // Fonts and pictures settle within a moment of the first page.
+                SetTimer(window_, kScreenshotTimer, 400, nullptr);
             }
         }
         if (options_.smokeTest) {
@@ -652,7 +765,22 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
             NavigateToReader();
         }
     } else if (type == "open") {
-        SendStatus("This version of LeanBook cannot open books yet.", "warning");
+        PostMessageW(window_, kChooseBooksMessage, 0, 0);
+    } else if (type == "close") {
+        if (const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab")) {
+            library_.Close(*tab);
+        }
+    } else if (type == "activate") {
+        if (const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab")) {
+            library_.Activate(*tab);
+        }
+    } else if (type == "openExternal") {
+        OpenExternal(host_json::GetString(*parsed, "url").value_or(""));
+    } else if (type == "documentTitle") {
+        const std::string title = host_json::GetString(*parsed, "title").value_or("");
+        const std::wstring text =
+            title.empty() ? L"LeanBook" : Utf8ToWide(title.substr(0, 200)) + L" - LeanBook";
+        SetWindowTextW(window_, text.empty() ? L"LeanBook" : text.c_str());
     }
 }
 
@@ -709,6 +837,10 @@ void LeanBookApp::LoadSettings() {
         const std::wstring language = EnvironmentValue(L"LEANBOOK_TEST_LANGUAGE");
         if (!language.empty()) {
             language_ = settings::ParseLanguage(WideToUtf8(language));
+        }
+        const std::wstring theme = EnvironmentValue(L"LEANBOOK_TEST_THEME");
+        if (!theme.empty()) {
+            theme_ = settings::ParseTheme(WideToUtf8(theme));
         }
         return;
     }
@@ -776,54 +908,60 @@ void LeanBookApp::StartSmokeProbe() {
         return;
     }
     smokeProbeStarted_ = true;
-    // The page shows what it should, no resource came from outside the app
-    // origin, and the Content Security Policy reported nothing.
-    static constexpr wchar_t kProbe[] = LR"JS(
-(function () {
-  var origin = location.protocol + "//" + location.host + "/";
-  var root = document.documentElement;
-  var offOrigin = performance.getEntriesByType("resource").filter(function (entry) {
-    return entry.name.indexOf(origin) !== 0 && !/^(blob|data):/i.test(entry.name);
-  }).length;
-  var title = document.getElementById("stateTitle");
-  return JSON.stringify({
-    state: root.dataset.renderState || "",
-    lang: root.lang,
-    title: title && !title.hidden ? title.textContent.trim().length : 0,
-    open: (document.getElementById("openButton") || {}).textContent || "",
-    offOrigin: offOrigin,
-    csp: window.__leanbookCspViolations || 0
-  });
-}())
-)JS";
+    const std::wstring probe =
+        L"(function(){" + Utf8ToWide(host_rules::kSmokeProbeScript) + L"}())";
     webView_->ExecuteScript(
-        kProbe, Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
-                    [this](HRESULT result, LPCWSTR resultJson) -> HRESULT {
-                        if (FAILED(result) || resultJson == nullptr) {
-                            CompleteSmoke(false, "the DOM probe failed");
-                            return S_OK;
-                        }
-                        const std::string outer = WideToUtf8(resultJson);
-                        const std::optional<host_json::Object> values =
-                            host_json::ParseMessage(outer);
-                        if (!values) {
-                            CompleteSmoke(false, "the DOM probe returned " + outer);
-                            return S_OK;
-                        }
-                        const bool success =
-                            host_json::GetString(*values, "state").value_or("") == "empty" &&
-                            host_json::GetString(*values, "lang").value_or("") ==
-                                InterfaceLanguage() &&
-                            host_json::GetUnsigned(*values, "title").value_or(0) > 0 &&
-                            !host_json::GetString(*values, "open").value_or("").empty() &&
-                            host_json::GetUnsigned(*values, "offOrigin").value_or(1) == 0 &&
-                            host_json::GetUnsigned(*values, "csp").value_or(1) == 0 &&
-                            refusedRequests_ == 0;
-                        CompleteSmoke(success, outer + " refused=" +
-                                                   std::to_string(refusedRequests_));
-                        return S_OK;
-                    })
-                    .Get());
+        probe.c_str(), Callback<ICoreWebView2ExecuteScriptCompletedHandler>(
+                           [this](HRESULT result, LPCWSTR resultJson) -> HRESULT {
+                               if (FAILED(result) || resultJson == nullptr) {
+                                   CompleteSmoke(false, "the DOM probe failed");
+                                   return S_OK;
+                               }
+                               smokeProbe_ = WideToUtf8(resultJson);
+                               // Messages the probe caused (a clicked web link)
+                               // arrive before the verdict.
+                               SetTimer(window_, kSmokeVerdictTimer, 300, nullptr);
+                               return S_OK;
+                           })
+                           .Get());
+}
+
+void LeanBookApp::FinishSmokeProbe() {
+    const std::optional<host_json::Object> values = host_json::ParseMessage(smokeProbe_);
+    const std::string expect = WideToUtf8(EnvironmentValue(L"LEANBOOK_SMOKE_EXPECT"));
+    const bool success = values && host_rules::SmokeProbePasses(*values, expect, InterfaceLanguage(),
+                                                                refusedRequests_);
+    CompleteSmoke(success, smokeProbe_ + " refused=" + std::to_string(refusedRequests_));
+}
+
+void LeanBookApp::TakeScreenshot() {
+    if (screenshotTaken_ || webView_ == nullptr) {
+        return;
+    }
+    screenshotTaken_ = true;
+    ComPtr<IStream> stream;
+    if (FAILED(SHCreateStreamOnFileEx(options_.screenshotPath.c_str(),
+                                      STGM_CREATE | STGM_WRITE | STGM_SHARE_DENY_WRITE,
+                                      FILE_ATTRIBUTE_NORMAL, TRUE, nullptr, &stream))) {
+        WriteStandardError("LeanBook screenshot: FAILED to create the file\n");
+        exitCode_ = 1;
+        DestroyWindow(window_);
+        return;
+    }
+    const HRESULT started = webView_->CapturePreview(
+        COREWEBVIEW2_CAPTURE_PREVIEW_IMAGE_FORMAT_PNG, stream.Get(),
+        Callback<ICoreWebView2CapturePreviewCompletedHandler>([this, stream](HRESULT result) -> HRESULT {
+            stream->Commit(STGC_DEFAULT);
+            exitCode_ = SUCCEEDED(result) ? 0 : 1;
+            WriteStandardError(std::string("LeanBook screenshot: ") + (SUCCEEDED(result) ? "saved " : "FAILED ") +
+                               WideToUtf8(options_.screenshotPath) + "\n");
+            DestroyWindow(window_);
+            return S_OK;
+        }).Get());
+    if (FAILED(started)) {
+        exitCode_ = 1;
+        DestroyWindow(window_);
+    }
 }
 
 void LeanBookApp::CompleteSmoke(bool success, const std::string& detail) {

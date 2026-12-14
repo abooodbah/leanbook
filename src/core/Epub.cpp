@@ -240,6 +240,16 @@ std::string Book::ResolvePart(std::string_view path) const {
     return entry == nullptr || entry->directory ? std::string() : entry->name;
 }
 
+std::string Book::MediaTypeOf(std::string_view entryName) const {
+    const auto type = state_->mediaTypes.find(std::string(entryName));
+    std::string result = type != state_->mediaTypes.end() ? type->second : MediaTypeFromName(entryName);
+    result = detail::LowercaseAscii(result.substr(0, result.find(';')));
+    while (!result.empty() && (result.back() == ' ' || result.back() == '\t')) {
+        result.pop_back();
+    }
+    return result;
+}
+
 PartResult Book::ReadPart(std::string_view path) {
     PartResult result;
     Lookup lookup = Lookup::Missing;

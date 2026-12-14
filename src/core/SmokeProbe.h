@@ -1,0 +1,110 @@
+#pragma once
+
+// The --smoke-test check both hosts run in the reader page once it reports a
+// first render (docs/SPEC.md section 9). The script reads the page and the
+// chapter frame and returns one JSON object; SmokeProbePasses decides.
+//
+// With a book the probe also clicks the chapter's first web link, if it has
+// one, so a test can see that the host is asked to open it (and prints
+// LEANBOOK_EXTERNAL) while no request leaves the app. It also adds a script
+// to the chapter, which the chapter's Content Security Policy must stop
+// (frameScript stays 0), and checks that the reader's own listeners hear a
+// click in the chapter (heard is 1).
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include "core/HostJson.h"
+
+namespace leanbook::host_rules {
+
+// A function body: each host wraps it as "(function(){...}())".
+inline constexpr char kSmokeProbeScript[] = R"JS(
+var origin = location.protocol + "//" + location.host + "/";
+function offOrigin(view) {
+  try {
+    return view.performance.getEntriesByType("resource").filter(function (entry) {
+      return entry.name.indexOf(origin) !== 0 && !/^(blob|data|about):/i.test(entry.name);
+    }).length;
+  } catch (error) {
+    return 0;
+  }
+}
+var root = document.documentElement;
+var title = document.getElementById("stateTitle");
+var frame = document.getElementById("chapterFrame");
+var doc = null;
+try { doc = frame ? frame.contentDocument : null; } catch (error) { doc = null; }
+var result = {
+  state: root.dataset.renderState || "",
+  lang: root.lang,
+  title: title && !title.hidden ? title.textContent.trim().length : 0,
+  open: (document.getElementById("openButton") || {}).textContent || "",
+  offOrigin: offOrigin(window) + (doc && doc.defaultView ? offOrigin(doc.defaultView) : 0),
+  csp: window.__leanbookCspViolations || 0,
+  frameText: 0, media: 0, frameScript: 0, heard: 0, scripts: 0, handlers: 0, active: 0, frameTitle: "", broken: 0, external: 0,
+  contents: document.querySelectorAll("#contentsList a").length
+};
+if (doc && doc.body) {
+  result.frameText = doc.body.textContent.trim().length;
+  result.media = doc.querySelectorAll("img,svg").length;
+  result.scripts = doc.querySelectorAll("script").length;
+  result.active = doc.querySelectorAll(
+    "iframe,frame,object,embed,form,input,button,textarea,select,base,meta[http-equiv]").length;
+  var all = doc.getElementsByTagName("*");
+  for (var i = 0; i < all.length; i += 1) {
+    for (var j = 0; j < all[i].attributes.length; j += 1) {
+      if (/^on/i.test(all[i].attributes[j].name)) {
+        result.handlers += 1;
+      }
+    }
+  }
+  result.frameTitle = doc.title;
+  var injected = doc.createElement("script");
+  injected.textContent = "window.parent.__leanbookFrameScript = 1;";
+  (doc.head || doc.documentElement).appendChild(injected);
+  injected.remove();
+  result.frameScript = window.__leanbookFrameScript || 0;
+  var heard = 0;
+  var listen = function () { heard += 1; };
+  doc.addEventListener("click", listen, true);
+  doc.documentElement.dispatchEvent(new doc.defaultView.MouseEvent("click", { bubbles: true }));
+  doc.removeEventListener("click", listen, true);
+  result.heard = heard;
+  result.broken = root.querySelector("[data-chapter-note]") ? 1 : 0;
+  var link = doc.querySelector('a[data-leanbook-link="external"]');
+  if (link) {
+    link.click();
+    result.external = 1;
+  }
+}
+return JSON.stringify(result);
+)JS";
+
+// expect is "empty", "book" or "error" (from LEANBOOK_SMOKE_EXPECT), or empty
+// to accept "empty" and "book".
+inline bool SmokeProbePasses(const host_json::Object& values, std::string_view expect,
+                             std::string_view language, std::uint64_t refused) {
+    const std::string state = host_json::GetString(values, "state").value_or("");
+    const auto number = [&values](const char* key, unsigned fallback) {
+        return host_json::GetUnsigned(values, key).value_or(fallback);
+    };
+    const bool page = host_json::GetString(values, "lang").value_or("") == language &&
+                      !host_json::GetString(values, "open").value_or("").empty() &&
+                      number("offOrigin", 1) == 0 && number("csp", 1) == 0 && refused == 0;
+    if (!page) {
+        return false;
+    }
+    if (expect.empty() ? (state != "empty" && state != "book") : state != expect) {
+        return false;
+    }
+    if (state == "book") {
+        return (number("frameText", 0) > 0 || number("media", 0) > 0) && number("scripts", 1) == 0 &&
+               number("handlers", 1) == 0 && number("active", 1) == 0 &&
+               number("frameScript", 1) == 0 && number("heard", 0) == 1;
+    }
+    return number("title", 0) > 0;
+}
+
+}  // namespace leanbook::host_rules

@@ -22,10 +22,13 @@ target_compile_definitions(leanbook_vendor_config INTERFACE
 
 set(LEANBOOK_CORE_SOURCES
   ByteSource.cpp
+  Css.cpp
   Entities.cpp
   Epub.cpp
+  Library.cpp
   Links.cpp
   Paths.cpp
+  Serve.cpp
   Sha1.cpp
   Xml.cpp
   Zip.cpp)

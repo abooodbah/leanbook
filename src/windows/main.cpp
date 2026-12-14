@@ -30,6 +30,7 @@ LaunchOptions ParseArguments() {
     options.smokeTest = parsed.smokeTest;
     options.testHook = parsed.testHook;
     options.exitAfterRenderMs = parsed.exitAfterRenderMs;
+    options.screenshotPath = leanbook::windows_host::Utf8ToWide(parsed.screenshotPath);
     if (parsed.traceTiming) {
         leanbook::windows_host::EnableTiming();
     }
@@ -150,11 +151,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int showCommand) {
     const std::wstring executable = leanbook::windows_host::ExecutablePath();
 
     // The first launch owns this mutex for its lifetime. A later launch sends
-    // its books to that window and exits. A smoke test or timed run starts
-    // its own window, so it never hands its book to a window the user has.
+    // its books to that window and exits. A test run starts its own window,
+    // so it never hands its book to a window the user has.
     HANDLE instanceMutex = nullptr;
     bool ownsMutex = false;
-    if (!options.smokeTest && !options.exitAfterRenderMs && !executable.empty()) {
+    if (!options.testHook && !executable.empty()) {
         instanceMutex = CreateMutexW(nullptr, FALSE, InstanceMutexName(executable).c_str());
     }
     if (instanceMutex != nullptr) {

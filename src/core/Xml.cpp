@@ -24,6 +24,7 @@ constexpr UriEntry kNamespaces[] = {
     {"http://www.w3.org/2000/svg", Ns::Svg},
     {"http://www.w3.org/1999/xlink", Ns::Xlink},
     {"http://www.w3.org/XML/1998/namespace", Ns::Xml},
+    {"http://www.w3.org/1998/Math/MathML", Ns::MathMl},
 };
 
 constexpr std::uint32_t kReplacement = 0xFFFD;
@@ -450,16 +451,17 @@ QName NsScope::Attribute(pugi::xml_attribute attribute) const {
     return {Lookup(name, static_cast<std::size_t>(colon - name)), colon + 1};
 }
 
+// parse_doctype keeps a DOCTYPE as a node instead of failing; pugixml never
+// loads an external DTD and never expands a declared entity.
+constexpr unsigned kParseOptions = pugi::parse_cdata | pugi::parse_escapes |
+                                   pugi::parse_wconv_attribute | pugi::parse_eol |
+                                   pugi::parse_ws_pcdata | pugi::parse_declaration |
+                                   pugi::parse_doctype;
+
 bool ParseXmlPart(XmlPart& part, const Limits& limits, Failure& failure) {
     PrepareXmlSource(part.source);
-    // parse_doctype keeps a DOCTYPE as a node instead of failing; pugixml
-    // never loads an external DTD and never expands a declared entity.
-    constexpr unsigned kOptions = pugi::parse_cdata | pugi::parse_escapes |
-                                  pugi::parse_wconv_attribute | pugi::parse_eol |
-                                  pugi::parse_ws_pcdata | pugi::parse_declaration |
-                                  pugi::parse_doctype;
     const pugi::xml_parse_result parsed = part.document.load_buffer_inplace(
-        part.source.data(), part.source.size(), kOptions, pugi::encoding_utf8);
+        part.source.data(), part.source.size(), kParseOptions, pugi::encoding_utf8);
     if (!parsed || !part.document.document_element()) {
         FailMalformedXml(failure);
         return false;
@@ -475,6 +477,15 @@ bool ParseXmlPart(XmlPart& part, const Limits& limits, Failure& failure) {
             return false;
     }
     return true;
+}
+
+bool ParseXmlPartial(XmlPart& part, const Limits& limits, bool* complete) {
+    PrepareXmlSource(part.source);
+    // On an error pugixml keeps the nodes it read before it.
+    const pugi::xml_parse_result parsed = part.document.load_buffer_inplace(
+        part.source.data(), part.source.size(), kParseOptions, pugi::encoding_utf8);
+    *complete = parsed && CheckStructure(part.document, limits.maximumXmlDepth) == Structure::Fine;
+    return static_cast<bool>(part.document.document_element());
 }
 
 pugi::xml_attribute FindAttribute(const NsScope& scope, pugi::xml_node element, Ns ns,

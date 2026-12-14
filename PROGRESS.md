@@ -20,8 +20,19 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
 
 ## In progress
 
-- Step 3, reading a book (`book/reading`); then stop and report with
-  screenshots.
+- Step 3, reading a book (`book/reading`): the core rewrites chapters,
+  style sheets and SVG from allow lists and serves pictures and fonts; both
+  hosts open books named on the command line or handed to a running window,
+  and from the Open button and Ctrl+O, serve their parts under `book/` with the chapter policy, and open
+  web links in the browser on a click; the reader shows one chapter at a
+  time in a frame, with the contents, next and previous chapter, links,
+  footnote links, Back, right-to-left and vertical books, broken and missing
+  chapters, and readable dark themes. The hostile book runs on both hosts
+  with a local listener that must receive nothing. After this step: stop
+  and report with screenshots.
+- Not yet: drag and drop, tabs, the remembered place, paged view, text
+  options and find (step 4); the file type registration that lets a file
+  manager start LeanBook with a book (step 6).
 
 ## Remaining
 
@@ -50,3 +61,11 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
 - When a book has no nav and no NCX, the contents list the spine without
   titles and the reader numbers them; the core does not read every chapter
   to find a title.
+- The chapter frame's sandbox is `allow-same-origin allow-scripts`, not
+  `allow-same-origin` alone as first planned: WebKitGTK does not run the
+  reader's own listeners in a frame without scripts. Book scripts still do
+  not run: the allow list removes them and the chapter's policy is
+  `script-src 'none'`, which every smoke test checks (`docs/SPEC.md` 4).
+- Only the current chapter is loaded. The frame is as tall as its chapter
+  and the reader scrolls it; a vertical chapter is as tall as the view and
+  scrolls sideways from the right.

@@ -1016,6 +1016,97 @@ body {
   transition: opacity var(--duration-short) var(--ease-standard);
 }
 
+/* The chapter: one frame on a sheet in the theme's page colour. The frame
+   is as tall as its chapter, so the reader scrolls and the frame never does.
+   A chapter in vertical writing is as tall as the view and as wide as its
+   text, and scrolls sideways. */
+.chapter-sheet {
+  box-sizing: border-box;
+  width: min(100% - 2 * var(--space-6), var(--reading-measure) + 2 * var(--space-12));
+  margin: var(--space-6) auto 0;
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--page-shadow);
+}
+
+.chapter-frame {
+  display: block;
+  width: 100%;
+  height: 60vh;
+  border: 0;
+  background: transparent;
+}
+
+.reader[data-vertical] .chapter-nav,
+.reader[data-vertical] .chapter-note {
+  position: sticky;
+  left: var(--space-6);
+  margin-left: 0;
+}
+
+.reader[data-vertical] .chapter-sheet {
+  width: max-content;
+  min-width: min(100% - 2 * var(--space-6), var(--reading-measure) + 2 * var(--space-12));
+  max-width: none;
+  margin-right: var(--space-6);
+  margin-left: var(--space-6);
+}
+
+.chapter-note {
+  box-sizing: border-box;
+  width: min(100% - 2 * var(--space-6), var(--reading-measure) + 2 * var(--space-12));
+  margin: var(--space-6) auto 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--notice-border);
+  border-radius: var(--radius-md);
+  background: var(--notice-surface);
+  color: var(--text-primary);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.chapter-note code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  unicode-bidi: plaintext;
+}
+
+.chapter-nav {
+  box-sizing: border-box;
+  display: flex;
+  width: min(100% - 2 * var(--space-6), var(--reading-measure) + 2 * var(--space-12));
+  margin: var(--space-4) auto var(--space-10);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.chapter-position {
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+}
+
+.chapter-nav .button {
+  height: 36px;
+}
+
+.outline-list span.outline-text {
+  display: block;
+  padding: 5px var(--space-2) 5px var(--space-3);
+  color: var(--text-disabled);
+  font-size: 13px;
+  line-height: 1.35;
+  unicode-bidi: plaintext;
+}
+
+@media (max-width: 760px) {
+  .chapter-sheet {
+    padding: var(--space-6) var(--space-5);
+  }
+}
+
 /* Empty state and fallback pages */
 
 .state-pane {
@@ -1248,6 +1339,11 @@ body {
   .button-primary,
   .segment[aria-pressed="true"] {
     border: 1px solid ButtonText;
+  }
+
+  .chapter-sheet {
+    border: 1px solid CanvasText;
+    box-shadow: none;
   }
 
   .tab[aria-selected="true"],

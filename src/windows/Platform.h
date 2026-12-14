@@ -1,8 +1,11 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
+
+#include "core/ByteSource.h"
 
 namespace leanbook::windows_host {
 
@@ -13,6 +16,11 @@ std::wstring ExecutablePath();
 std::wstring ExecutableDirectory();
 std::wstring LocalAppDataDirectory();
 std::wstring EnvironmentValue(const wchar_t* name);
+
+// A book file, opened read-only so that it can still be moved, renamed or
+// deleted while it is open. Nothing for a directory, a device or a file that
+// cannot be read.
+std::unique_ptr<core::ByteSource> OpenBookFile(const std::wstring& path);
 
 // --trace-timing. Until EnableTiming() is called, TraceTiming() does nothing.
 // Lines go to standard output, which a GUI program has only when the caller

@@ -12,6 +12,8 @@
 #include "core/HostJson.h"
 #include "core/HostRules.h"
 #include "core/Json.h"
+#include "core/Links.h"
+#include "core/SmokeProbe.h"
 
 #ifndef LEANBOOK_VERSION
 #define LEANBOOK_VERSION "0.0.0"
@@ -49,7 +51,7 @@ std::filesystem::path SettingsPath() {
 }
 
 void FinishResponse(WebKitURISchemeRequest* request, GBytes* body, guint status,
-                    const char* contentType) {
+                    const char* contentType, const char* policy = nullptr) {
     GInputStream* stream = body == nullptr ? g_memory_input_stream_new()
                                            : g_memory_input_stream_new_from_bytes(body);
     const gint64 length = body == nullptr ? 0 : static_cast<gint64>(g_bytes_get_size(body));
@@ -59,6 +61,9 @@ void FinishResponse(WebKitURISchemeRequest* request, GBytes* body, guint status,
     SoupMessageHeaders* headers = soup_message_headers_new(SOUP_MESSAGE_HEADERS_RESPONSE);
     soup_message_headers_append(headers, "Cache-Control", "no-store");
     soup_message_headers_append(headers, "X-Content-Type-Options", "nosniff");
+    if (policy != nullptr) {
+        soup_message_headers_append(headers, "Content-Security-Policy", policy);
+    }
     if (contentType != nullptr) {
         webkit_uri_scheme_response_set_content_type(response, contentType);
         // Headers replace the response's own type, so it is repeated here.
@@ -111,6 +116,9 @@ LinuxApp::~LinuxApp() {
     }
     if (exitTimer_ != 0) {
         g_source_remove(exitTimer_);
+    }
+    if (screenshotTimer_ != 0) {
+        g_source_remove(screenshotTimer_);
     }
     g_clear_object(&windowCss_);
     g_clear_object(&filterStore_);
@@ -261,12 +269,82 @@ void LinuxApp::Present() {
 }
 
 void LinuxApp::OpenPaths(const std::vector<std::filesystem::path>& paths) {
-    // Reading books arrives with the EPUB core and the reader (steps 2 and 3).
-    // Until then a book is noted and the window says it cannot open it yet.
-    pendingPaths_.insert(pendingPaths_.end(), paths.begin(), paths.end());
-    if (readerReady_ && !paths.empty()) {
-        SendStatus("This version of LeanBook cannot open books yet.", "warning");
+    // Books named before the reader runs wait for it.
+    if (!readerReady_) {
+        pendingPaths_.insert(pendingPaths_.end(), paths.begin(), paths.end());
+        return;
     }
+    for (const std::filesystem::path& path : paths) {
+        OpenBook(path);
+    }
+}
+
+void LinuxApp::OpenBook(const std::filesystem::path& path) {
+    gchar* display = g_filename_display_basename(path.c_str());
+    const std::string name = display != nullptr ? display : "";
+    g_free(display);
+    PostJson(library_.Open(core::FileSource::Open(path), name));
+}
+
+void LinuxApp::ChooseBooks() {
+    if (dialogOpen_ || window_ == nullptr) {
+        return;
+    }
+    GtkFileDialog* dialog = gtk_file_dialog_new();
+    gtk_file_dialog_set_title(dialog, "Open a book");
+    gtk_file_dialog_set_modal(dialog, TRUE);
+    GtkFileFilter* filter = gtk_file_filter_new();
+    gtk_file_filter_set_name(filter, "EPUB books");
+    gtk_file_filter_add_suffix(filter, "epub");
+    gtk_file_filter_add_mime_type(filter, "application/epub+zip");
+    GListStore* filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
+    g_list_store_append(filters, filter);
+    gtk_file_dialog_set_filters(dialog, G_LIST_MODEL(filters));
+    gtk_file_dialog_set_default_filter(dialog, filter);
+    g_object_unref(filters);
+    g_object_unref(filter);
+    dialogOpen_ = true;
+    gtk_file_dialog_open_multiple(dialog, GTK_WINDOW(window_), nullptr, OnOpenDialogFinished, this);
+    g_object_unref(dialog);
+}
+
+void LinuxApp::OnOpenDialogFinished(GObject* source, GAsyncResult* result, gpointer data) {
+    auto* self = static_cast<LinuxApp*>(data);
+    self->dialogOpen_ = false;
+    GListModel* files = gtk_file_dialog_open_multiple_finish(GTK_FILE_DIALOG(source), result, nullptr);
+    if (files == nullptr) {
+        return;  // cancelled
+    }
+    std::vector<std::filesystem::path> paths;
+    const guint count = g_list_model_get_n_items(files);
+    for (guint index = 0; index < count; ++index) {
+        auto* file = static_cast<GFile*>(g_list_model_get_item(files, index));
+        if (char* path = g_file_get_path(file)) {
+            paths.emplace_back(path);
+            g_free(path);
+        }
+        g_object_unref(file);
+    }
+    g_object_unref(files);
+    self->OpenPaths(paths);
+}
+
+// A web link from a book opens in the user's browser, and only after a click
+// in the reader. In a test run it is printed instead.
+void LinuxApp::OpenExternal(std::string_view url) {
+    const std::optional<std::string> link = core::NormalizeExternalLink(url);
+    if (!link) {
+        return;
+    }
+    if (options_.testHook) {
+        std::string line = "LEANBOOK_EXTERNAL " + *link + "\n";
+        std::fwrite(line.data(), 1, line.size(), stdout);
+        std::fflush(stdout);
+        return;
+    }
+    GtkUriLauncher* launcher = gtk_uri_launcher_new(link->c_str());
+    gtk_uri_launcher_launch(launcher, GTK_WINDOW(window_), nullptr, nullptr, nullptr);
+    g_object_unref(launcher);
 }
 
 void LinuxApp::OnLoadChanged(WebKitWebView*, WebKitLoadEvent event, gpointer) {
@@ -290,12 +368,31 @@ void LinuxApp::HandleScheme(WebKitURISchemeRequest* request) {
         FinishNotFound(request);
         return;
     }
+    const std::optional<std::string> path = host_rules::PathOnOrigin(url, kOrigin);
+    if (path && host_rules::StartsWithIgnoringCase(*path, host_rules::kBookPrefix)) {
+        ServeBookPart(request, *path);
+        return;
+    }
     const std::string asset = host_rules::AssetPath(url, kOrigin);
     if (asset.empty()) {
         FinishNotFound(request);
         return;
     }
     ServeAsset(request, asset);
+}
+
+void LinuxApp::ServeBookPart(WebKitURISchemeRequest* request, const std::string& path) {
+    core::ServedPart served = library_.Serve(path);
+    if (served.status != 200) {
+        FinishResponse(request, nullptr, 404, "text/plain", core::kBookPartPolicy);
+        return;
+    }
+    auto* body = new std::string(std::move(served.body));
+    GBytes* bytes = g_bytes_new_with_free_func(body->data(), body->size(),
+                                               [](gpointer data) { delete static_cast<std::string*>(data); },
+                                               body);
+    FinishResponse(request, bytes, 200, served.contentType.c_str(), core::kBookPartPolicy);
+    g_bytes_unref(bytes);
 }
 
 void LinuxApp::ServeAsset(WebKitURISchemeRequest* request, const std::string& path) {
@@ -424,9 +521,12 @@ void LinuxApp::HandleMessage(JSCValue* message) {
         TraceTiming("reader-ready");
         SendHost();
         SendTheme();
-        SendEmpty();
-        if (!pendingPaths_.empty()) {
-            SendStatus("This version of LeanBook cannot open books yet.", "warning");
+        if (pendingPaths_.empty()) {
+            SendEmpty();
+        } else {
+            const std::vector<std::filesystem::path> paths = std::move(pendingPaths_);
+            pendingPaths_.clear();
+            OpenPaths(paths);
         }
     } else if (type == "rendered") {
         if (!firstRenderSeen_) {
@@ -435,10 +535,28 @@ void LinuxApp::HandleMessage(JSCValue* message) {
             if (options_.exitAfterRenderMs && exitTimer_ == 0) {
                 exitTimer_ = g_timeout_add(*options_.exitAfterRenderMs, OnExitAfterRender, this);
             }
+            if (!options_.screenshotPath.empty() && screenshotTimer_ == 0) {
+                // Fonts and pictures settle within a moment of the first page.
+                screenshotTimer_ = g_timeout_add(400, OnScreenshotDelay, this);
+            }
         }
         if (options_.smokeTest) {
             StartSmokeProbe();
         }
+    } else if (type == "close") {
+        if (const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab")) {
+            library_.Close(static_cast<unsigned>(*tab));
+        }
+    } else if (type == "activate") {
+        if (const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab")) {
+            library_.Activate(static_cast<unsigned>(*tab));
+        }
+    } else if (type == "documentTitle") {
+        const std::string title = host_json::GetString(*parsed, "title").value_or("");
+        const std::string window = title.empty() ? "LeanBook" : title.substr(0, 200) + " - LeanBook";
+        gtk_window_set_title(GTK_WINDOW(window_), window.c_str());
+    } else if (type == "openExternal") {
+        OpenExternal(host_json::GetString(*parsed, "url").value_or(""));
     } else if (type == "setTheme") {
         const std::string name = host_json::GetString(*parsed, "theme").value_or("");
         if (settings::IsThemeName(name)) {
@@ -454,7 +572,7 @@ void LinuxApp::HandleMessage(JSCValue* message) {
             NavigateToReader();
         }
     } else if (type == "open") {
-        SendStatus("This version of LeanBook cannot open books yet.", "warning");
+        ChooseBooks();
     }
 }
 
@@ -510,6 +628,9 @@ void LinuxApp::LoadSettings() {
     if (options_.testHook) {
         if (const char* language = g_getenv("LEANBOOK_TEST_LANGUAGE")) {
             language_ = settings::ParseLanguage(language);
+        }
+        if (const char* theme = g_getenv("LEANBOOK_TEST_THEME")) {
+            theme_ = settings::ParseTheme(theme);
         }
         return;
     }
@@ -601,28 +722,9 @@ void LinuxApp::StartSmokeProbe() {
         return;
     }
     smokeProbeStarted_ = true;
-    // The page shows what it should, no resource came from outside the app
-    // origin, and the Content Security Policy reported nothing.
-    static constexpr char kProbe[] = R"JS(
-(function () {
-  var origin = location.protocol + "//" + location.host + "/";
-  var root = document.documentElement;
-  var offOrigin = performance.getEntriesByType("resource").filter(function (entry) {
-    return entry.name.indexOf(origin) !== 0 && !/^(blob|data):/i.test(entry.name);
-  }).length;
-  var title = document.getElementById("stateTitle");
-  return JSON.stringify({
-    state: root.dataset.renderState || "",
-    lang: root.lang,
-    title: title && !title.hidden ? title.textContent.trim().length : 0,
-    open: (document.getElementById("openButton") || {}).textContent || "",
-    offOrigin: offOrigin,
-    csp: window.__leanbookCspViolations || 0
-  });
-}())
-)JS";
-    webkit_web_view_evaluate_javascript(webView_, kProbe, -1, nullptr, nullptr, nullptr,
-                                        OnSmokeProbeFinished, this);
+    const std::string probe = std::string("(function(){") + host_rules::kSmokeProbeScript + "}())";
+    webkit_web_view_evaluate_javascript(webView_, probe.c_str(), static_cast<gssize>(probe.size()),
+                                        nullptr, nullptr, nullptr, OnSmokeProbeFinished, this);
 }
 
 void LinuxApp::OnSmokeProbeFinished(GObject* source, GAsyncResult* result, gpointer data) {
@@ -637,22 +739,61 @@ void LinuxApp::OnSmokeProbeFinished(GObject* source, GAsyncResult* result, gpoin
         return;
     }
     char* raw = jsc_value_to_string(value);
-    const std::string probe = raw == nullptr ? "" : raw;
+    self->smokeProbe_ = raw == nullptr ? "" : raw;
     g_free(raw);
     g_object_unref(value);
-    const std::optional<host_json::Object> values = host_json::ParseMessage(probe);
-    if (!values) {
-        self->CompleteSmoke(false, "the DOM probe returned " + probe);
+    // Messages the probe caused (a clicked web link) arrive before the verdict.
+    g_timeout_add(300, OnSmokeVerdict, self);
+}
+
+gboolean LinuxApp::OnSmokeVerdict(gpointer data) {
+    auto* self = static_cast<LinuxApp*>(data);
+    const std::optional<host_json::Object> values = host_json::ParseMessage(self->smokeProbe_);
+    const char* expected = g_getenv("LEANBOOK_SMOKE_EXPECT");
+    const std::string expect = expected != nullptr ? expected : "";
+    const bool success = values && host_rules::SmokeProbePasses(*values, expect, self->InterfaceLanguage(),
+                                                                self->refusedRequests_);
+    self->CompleteSmoke(success, self->smokeProbe_ + " refused=" + std::to_string(self->refusedRequests_));
+    return G_SOURCE_REMOVE;
+}
+
+// Test hooks: a PNG of the web view ----------------------------------------------
+
+gboolean LinuxApp::OnScreenshotDelay(gpointer data) {
+    auto* self = static_cast<LinuxApp*>(data);
+    self->screenshotTimer_ = 0;
+    self->TakeScreenshot();
+    return G_SOURCE_REMOVE;
+}
+
+void LinuxApp::TakeScreenshot() {
+    if (screenshotTaken_ || webView_ == nullptr) {
         return;
     }
-    const bool success =
-        host_json::GetString(*values, "state").value_or("") == "empty" &&
-        host_json::GetString(*values, "lang").value_or("") == self->InterfaceLanguage() &&
-        host_json::GetUnsigned(*values, "title").value_or(0) > 0 &&
-        !host_json::GetString(*values, "open").value_or("").empty() &&
-        host_json::GetUnsigned(*values, "offOrigin").value_or(1) == 0 &&
-        host_json::GetUnsigned(*values, "csp").value_or(1) == 0 && self->refusedRequests_ == 0;
-    self->CompleteSmoke(success, probe + " refused=" + std::to_string(self->refusedRequests_));
+    screenshotTaken_ = true;
+    webkit_web_view_get_snapshot(webView_, WEBKIT_SNAPSHOT_REGION_VISIBLE, WEBKIT_SNAPSHOT_OPTIONS_NONE,
+                                 nullptr, OnSnapshotFinished, this);
+}
+
+void LinuxApp::OnSnapshotFinished(GObject* source, GAsyncResult* result, gpointer data) {
+    auto* self = static_cast<LinuxApp*>(data);
+    GError* error = nullptr;
+    GdkTexture* texture = webkit_web_view_get_snapshot_finish(WEBKIT_WEB_VIEW(source), result, &error);
+    bool saved = false;
+    if (texture != nullptr) {
+        saved = gdk_texture_save_to_png(texture, self->options_.screenshotPath.c_str()) == TRUE;
+        g_object_unref(texture);
+    }
+    std::cerr << "LeanBook screenshot: " << (saved ? "saved " : "FAILED ") << self->options_.screenshotPath;
+    if (error != nullptr) {
+        std::cerr << ": " << error->message;
+        g_clear_error(&error);
+    }
+    std::cerr << '\n';
+    *self->exitCode_ = saved ? 0 : 1;
+    if (self->window_ != nullptr) {
+        gtk_window_destroy(GTK_WINDOW(self->window_));
+    }
 }
 
 void LinuxApp::CompleteSmoke(bool success, std::string_view detail) {

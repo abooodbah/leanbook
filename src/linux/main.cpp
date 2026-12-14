@@ -77,7 +77,7 @@ int main(int argc, char** argv) {
         if (argument == "--help") {
             std::cout << "Usage: leanbook [--] [BOOK.epub ...]\n"
                       << "Test hooks: --smoke-test [BOOK], --trace-timing, "
-                         "--exit-after-render=MS\n";
+                         "--exit-after-render=MS, --screenshot=FILE\n";
             return 0;
         }
         arguments.push_back(argument);
@@ -88,6 +88,7 @@ int main(int argc, char** argv) {
     state.options.smokeTest = parsed.smokeTest;
     state.options.testHook = parsed.testHook;
     state.options.exitAfterRenderMs = parsed.exitAfterRenderMs;
+    state.options.screenshotPath = parsed.screenshotPath;
     for (const std::string& path : parsed.paths) {
         state.books.emplace_back(path);
     }
@@ -96,10 +97,10 @@ int main(int argc, char** argv) {
         leanbook::linux_host::TraceTiming("process-start");
     }
 
-    // A smoke test or timed run starts its own instance, so it never hands
-    // its file to a window the user already has open.
+    // A test run starts its own instance, so it never hands its file to a
+    // window the user already has open.
     GApplicationFlags flags = G_APPLICATION_HANDLES_OPEN;
-    if (parsed.smokeTest || parsed.exitAfterRenderMs) {
+    if (parsed.testHook) {
         flags = static_cast<GApplicationFlags>(flags | G_APPLICATION_NON_UNIQUE);
     }
     GtkApplication* application = NewApplication(flags, &state);
@@ -149,5 +150,5 @@ int main(int argc, char** argv) {
         g_object_unref(file);
     }
     g_object_unref(application);
-    return parsed.smokeTest ? state.exitCode : status;
+    return parsed.smokeTest || !parsed.screenshotPath.empty() ? state.exitCode : status;
 }

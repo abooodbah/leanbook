@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "WebView2.h"
+#include "core/Library.h"
 #include "core/ReaderSettings.h"
 
 namespace leanbook::windows_host {
@@ -19,6 +20,7 @@ struct LaunchOptions {
     // Any test hook: settings are neither read nor saved.
     bool testHook = false;
     std::optional<unsigned> exitAfterRenderMs;
+    std::wstring screenshotPath;
     std::vector<std::wstring> paths;
 };
 
@@ -53,6 +55,9 @@ private:
     void RefuseRequest(std::string_view url);
     bool ReceiveOpenRequest(const COPYDATASTRUCT* data);
     void OpenBooks(const std::vector<std::wstring>& paths);
+    void OpenBook(const std::wstring& path);
+    void ChooseBooks();
+    void OpenExternal(std::string_view url);
 
     void PostJson(const std::string& json);
     void SendHost();
@@ -67,7 +72,9 @@ private:
     settings::Rgb WindowCanvas() const;
 
     void StartSmokeProbe();
+    void FinishSmokeProbe();
     void CompleteSmoke(bool success, const std::string& detail);
+    void TakeScreenshot();
     void Fail(const std::string& message);
 
     LaunchOptions options_;
@@ -84,11 +91,15 @@ private:
     settings::Language language_ = settings::Language::System;
     std::string systemLanguage_;
     std::vector<std::wstring> pendingPaths_;
+    core::Library library_;
 
     bool readerReady_ = false;
     bool firstRenderSeen_ = false;
     bool smokeComplete_ = false;
     bool smokeProbeStarted_ = false;
+    bool screenshotTaken_ = false;
+    bool dialogOpen_ = false;
+    std::string smokeProbe_;
     int exitCode_ = 0;
     std::uint64_t refusedRequests_ = 0;
 };

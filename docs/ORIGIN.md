@@ -58,7 +58,10 @@ that compare the two apps.
 and in step 2 the EPUB core: `src/core/Epub.*`, `ByteSource.*`, `Paths.*`,
 `Entities.*` (with `scripts/write-entity-table.py`), `Sha1.*`, `Limits.h`,
 `tools/inspect/main.cpp`, `tests/core/CoreTests.cpp` and
-`tests/fixtures/*`.
+`tests/fixtures/*`; in step 3 the reading of a book: `src/core/Serve.*`,
+`Css.*`, `Library.*`, `SmokeProbe.h` (its checks follow LeanDoc's smoke
+probe), the book view in `assets/reader.*`, `tests/core/ServeTests.cpp`,
+`tests/hosts/run_book.py` and `tests/perf/screenshots.py`.
 
 ## Not copied
 

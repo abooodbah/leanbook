@@ -105,9 +105,10 @@ inline const char* AssetContentType(std::string_view path) {
     return nullptr;
 }
 
-// Whether a navigation may proceed: only the reader page on the app origin,
-// with no query or with one of the three language queries, and about:blank
-// (an empty frame before its chapter loads).
+// Whether a navigation may proceed: the reader page on the app origin, with
+// no query or with one of the three language queries; a chapter of a book
+// (the chapter frame's own navigation, under book/); and about:blank (an
+// empty frame before its chapter loads).
 inline bool IsAllowedNavigation(std::string_view url, std::string_view origin) {
     if (url == "about:blank") {
         return true;
@@ -116,6 +117,9 @@ inline bool IsAllowedNavigation(std::string_view url, std::string_view origin) {
         return false;
     }
     const std::string_view rest = url.substr(origin.size());
+    if (rest.substr(0, kBookPrefix.size()) == kBookPrefix) {
+        return true;
+    }
     if (rest.substr(0, kReaderPage.size()) != kReaderPage) {
         return false;
     }

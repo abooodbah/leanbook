@@ -3,6 +3,7 @@
 #include <windows.h>
 #include <shlobj.h>
 
+#include <algorithm>
 #include <filesystem>
 #include <limits>
 
@@ -24,7 +25,58 @@ void WriteToHandle(DWORD which, std::string_view line) {
     WriteFile(output, line.data(), static_cast<DWORD>(line.size()), &written, nullptr);
 }
 
+// Reads with explicit offsets, so no shared file position is involved.
+class WindowsFileSource final : public core::ByteSource {
+public:
+    WindowsFileSource(HANDLE file, std::uint64_t size) : file_(file), size_(size) {}
+    ~WindowsFileSource() override { CloseHandle(file_); }
+    WindowsFileSource(const WindowsFileSource&) = delete;
+    WindowsFileSource& operator=(const WindowsFileSource&) = delete;
+
+    std::uint64_t Size() const override { return size_; }
+
+    bool ReadAt(std::uint64_t offset, void* buffer, std::size_t size) override {
+        if (offset > size_ || size_ - offset < size) {
+            return false;
+        }
+        auto* bytes = static_cast<char*>(buffer);
+        while (size > 0) {
+            const DWORD chunk = static_cast<DWORD>(std::min<std::size_t>(size, 1u << 30));
+            OVERLAPPED overlapped = {};
+            overlapped.Offset = static_cast<DWORD>(offset & 0xFFFFFFFFu);
+            overlapped.OffsetHigh = static_cast<DWORD>(offset >> 32);
+            DWORD read = 0;
+            if (!ReadFile(file_, bytes, chunk, &read, &overlapped) || read != chunk) {
+                return false;
+            }
+            bytes += chunk;
+            offset += chunk;
+            size -= chunk;
+        }
+        return true;
+    }
+
+private:
+    HANDLE file_;
+    std::uint64_t size_;
+};
+
 }  // namespace
+
+std::unique_ptr<core::ByteSource> OpenBookFile(const std::wstring& path) {
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ,
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE) {
+        return nullptr;
+    }
+    LARGE_INTEGER size = {};
+    if (GetFileType(file) != FILE_TYPE_DISK || !GetFileSizeEx(file, &size) || size.QuadPart < 0) {
+        CloseHandle(file);
+        return nullptr;
+    }
+    return std::make_unique<WindowsFileSource>(file, static_cast<std::uint64_t>(size.QuadPart));
+}
 
 std::wstring Utf8ToWide(std::string_view value) {
     if (value.empty() ||
