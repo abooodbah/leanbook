@@ -439,7 +439,7 @@ def hostile(out: Path, port: int = 9) -> None:
     reader. In the reader all of it must stay inert. The remote address is a
     local port the host tests watch."""
     remote = f"http://127.0.0.1:{port}"
-    book = Book("Mischief Managed", "Quentin Example")
+    book = Book("The Trick Drawer", "Quentin Example")
     book.add("Styles/book.css", (
         f'@import url("{remote}/import.css");\n'
         f'@font-face {{ font-family: "Far"; src: url("{remote}/font.woff2"); }}\n'
