@@ -184,6 +184,7 @@ void LinuxApp::OnFilterSaved(GObject* source, GAsyncResult* result, gpointer dat
         self->CompleteSmoke(false, "the request filter could not be compiled");
         return;
     }
+    TraceTiming("filter-ready");
     self->StartWebView();
     webkit_user_content_manager_add_filter(self->contentManager_, filter);
     webkit_user_content_filter_unref(filter);

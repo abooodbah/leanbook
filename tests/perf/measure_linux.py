@@ -95,6 +95,9 @@ def one_run(args, index: int) -> dict:
         "windowVisibleMs": events.get("window-visible"),
         "renderedMs": events.get("rendered"),
         "peakPrivateMiB": round(peak / (1024 * 1024), 1),
+        # Every timing line the app printed, so a slow run shows which
+        # step took the time.
+        "events": events,
     }
 
 

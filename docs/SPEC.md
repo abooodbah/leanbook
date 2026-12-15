@@ -233,8 +233,10 @@ theme and the language, and `LEANBOOK_SMOKE_EXPECT` (`book`, `error` or
 `empty`) the state the smoke test expects. A web link the reader asks the
 host to open is printed as `LEANBOOK_EXTERNAL <url>` instead of opened.
 
-Timing events: `process-start`, `window-visible`, `webview-ready`,
-`reader-ready` (the reader page reported that it runs), and `rendered` (the
+Timing events: `process-start`, `window-visible`, `filter-ready` (Linux
+only: WebKit has compiled the request filter, so the web view can start),
+`webview-ready`, `reader-ready` (the reader page reported that it runs),
+and `rendered` (the
 first chapter of a book has loaded in its frame and been sized; with no
 book, the empty page; with a book that cannot be opened, the error page).
 
