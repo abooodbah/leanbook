@@ -65,6 +65,47 @@ def line_height(ratio):
     return check
 
 
+def page_shown(probe, results):
+    """The chapter's own view has moved exactly to the page the reader names."""
+    page, step, moved = probe.get("page", -1), probe.get("pageStep", 0), probe.get("frameScroll", -1)
+    if page < 0 or not step:
+        return f"no page shown: page {page}, step {step}"
+    return None if abs(moved - page * step) <= 1 else f"view moved {moved}px, expected page {page} x {step}px"
+
+
+def last_page(probe, results):
+    pages, page = probe.get("pages", 0), probe.get("page", -1)
+    return None if pages > 1 and page == pages - 1 else f"page {page} of {pages}, expected the last"
+
+
+def pages_at_least(count):
+    def check(probe, results):
+        return None if probe.get("pages", 0) >= count else f"{probe.get('pages')} pages, expected at least {count}"
+    return check
+
+
+def two_columns(probe, results):
+    """Two columns of text side by side on the page, so the chapter takes
+    fewer pages than in one column."""
+    one, two, shown = probe.get("markedPages", 0), probe.get("pages", 0), probe.get("pageColumns", 0)
+    if shown != 2:
+        return f"{shown} columns of text on the page"
+    return None if 0 < two < one else f"{two} pages in two columns, {one} in one"
+
+
+def found_in_view(word):
+    def check(probe, results):
+        problems = []
+        if probe.get("findSelection", "").lower() != word:
+            problems.append(f"selection is {probe.get('findSelection')!r}")
+        if probe.get("findInView") != 1:
+            problems.append("the match is not in view")
+        if probe.get("chapter") != probe.get("findSpine"):
+            problems.append(f"chapter {probe.get('chapter')}, result in {probe.get('findSpine')}")
+        return "; ".join(problems) or None
+    return check
+
+
 SCENARIOS = {
     # Several books as tabs; each tab keeps its place; closing the shown tab
     # shows its neighbour.
@@ -103,6 +144,53 @@ SCENARIOS = {
         ["small"], actions="wait:1500", drop="epub2-ncx",
         require={"tabs": 2, "activeTab": 1, "chapter": 0, "frameTitle": "Letter 1"},
         lines=["0 open", "0 open"])],
+    # The paged view: keys, the wheel, buttons and the margins turn pages;
+    # the place is kept through a text size change and the next launch.
+    "paged": [
+        launch(["thousand-pages"], actions="view:paged;chapter:1;nextPage;nextPage;mark;textSize:150",
+               require={"view": "paged", "chapter": 1, "columnsShown": 1}, lines=["0 open", "1 contents"],
+               checks=[place_kept, page_shown, pages_at_least(8)]),
+        # A test run reads no saved settings, so the view and size are set
+        # again; the place comes back from the places file.
+        launch(["thousand-pages"], actions="view:paged;textSize:150",
+               require={"view": "paged", "chapter": 1, "textSize": "150"}, lines=["1 place"],
+               checks=[same_place_as(0), page_shown]),
+    ],
+    "paged-keys": [launch(
+        ["thousand-pages"],
+        actions="view:paged;key:PageDown;key:Space;key:ArrowRight;key:PageUp;wheel:1;click:nextPage;"
+                "click:left;key:ArrowDown;key:Shift+Space;key:End;key:Home;key:ArrowLeft;wheel:-1",
+        # 1, 2, 3, 2, 3, 4, 3, 4, 3, last, 0, still 0 (Left on the first page
+        # of the first chapter), still 0.
+        require={"view": "paged", "chapter": 0, "page": 0}, lines=["0 open"], checks=[page_shown])],
+    # Past either end of a chapter: the next chapter's first page, and back
+    # to the last page of the one before.
+    "paged-chapters": [launch(
+        ["thousand-pages"], actions="view:paged;page:end;nextPage;key:PageUp",
+        require={"chapter": 0}, lines=["0 open", "1 next", "0 previous"], checks=[last_page, page_shown])],
+    "paged-columns": [launch(
+        ["thousand-pages"], actions="view:paged;mark;columns:2",
+        require={"columns": "2", "columnsShown": 2}, lines=["0 open"], checks=[two_columns, page_shown])],
+    # Vertical text pages from right to left, one column.
+    "paged-vertical": [launch(
+        ["japanese-vertical"], actions="view:paged;columns:2;key:ArrowLeft",
+        require={"columnsShown": 1, "page": 1}, lines=["0 open"], checks=[page_shown])],
+    "paged-rtl": [launch(
+        ["arabic-rtl"], actions="view:paged;key:ArrowLeft",
+        require={"page": 1}, lines=["0 open"], checks=[page_shown])],
+    # Find: every chapter is searched, the results are named by chapter, and
+    # the chosen one is selected and shown, in both views.
+    "find": [launch(
+        ["small"], actions="find:LANTERN;findResult:3",
+        require={"findShown": 1, "status": ""}, checks=[found_in_view("lantern")])],
+    "find-paged": [launch(
+        ["thousand-pages"], actions="view:paged;find:harbour;findResult:40;findNext",
+        require={"findShown": 1, "findResults": 500}, checks=[found_in_view("harbour"), page_shown])],
+    # A query with no match reads every chapter of the 1,000-page book; the
+    # probe's findMs is how long that took, from the reader's request.
+    "find-none": [launch(
+        ["thousand-pages"], actions="find:no such words here", require={"findResults": 0, "findChapters": 0},
+        lines=["0 open"])],
     "drop-not-book": [launch(
         ["small"], actions="wait:800", drop="notes.txt",
         require={"tabs": 1, "status": "LeanBook opens .epub files."}, lines=["0 open"])],

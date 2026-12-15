@@ -98,7 +98,8 @@ if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
     "fresh-profile|--book|japanese-vertical|--fresh-profile|--launches|6|--require|atStart=1")
   # Reader features in the real window: tabs, places, text options, drops
   # (tests/hosts/run_scenario.py).
-  set(LEANBOOK_SCENARIOS tabs same-book place clear-places text-options drop drop-not-book)
+  set(LEANBOOK_SCENARIOS tabs same-book place clear-places text-options drop drop-not-book
+    paged paged-keys paged-chapters paged-columns paged-vertical paged-rtl find find-paged find-none)
 endif()
 
 if(WIN32)

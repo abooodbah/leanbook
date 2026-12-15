@@ -21,7 +21,7 @@ function shortcutTable() {
     keys: /^"([^"]+)"/.exec(entry)[1],
     label: /label: "([^"]+)"/.exec(entry)?.[1],
     group: /group: "([^"]+)"/.exec(entry)?.[1],
-    matches: /matches: function/.test(entry),
+    matches: /matches: (function|bookKey\()/.test(entry),
     run: /run: /.test(entry)
   }));
 }

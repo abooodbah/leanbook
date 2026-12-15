@@ -14,6 +14,14 @@ target_compile_options(leanbook_serve_tests PRIVATE ${LEANBOOK_CORE_WARNINGS})
 target_link_libraries(leanbook_serve_tests PRIVATE leanbook_core leanbook_vendor_config)
 add_test(NAME leanbook-serve COMMAND leanbook_serve_tests)
 
+add_executable(leanbook_find_tests FindTests.cpp TestZip.cpp)
+target_compile_features(leanbook_find_tests PRIVATE cxx_std_17)
+target_compile_options(leanbook_find_tests PRIVATE ${LEANBOOK_CORE_WARNINGS})
+target_compile_definitions(leanbook_find_tests PRIVATE
+  LEANBOOK_FIND_CASES="${PROJECT_SOURCE_DIR}/tests/fixtures/find-cases.txt")
+target_link_libraries(leanbook_find_tests PRIVATE leanbook_core leanbook_vendor_config)
+add_test(NAME leanbook-find COMMAND leanbook_find_tests)
+
 # Books written by tests/fixtures/make_books.py with Python's zipfile, opened
 # through leanbook-inspect.
 find_package(Python3 COMPONENTS Interpreter)
