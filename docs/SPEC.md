@@ -232,6 +232,13 @@ In a test run, `LEANBOOK_TEST_THEME` and `LEANBOOK_TEST_LANGUAGE` choose the
 theme and the language, and `LEANBOOK_SMOKE_EXPECT` (`book`, `error` or
 `empty`) the state the smoke test expects. A web link the reader asks the
 host to open is printed as `LEANBOOK_EXTERNAL <url>` instead of opened.
+Each chapter the reader shows is printed as `LEANBOOK_CHAPTER <index>
+<cause>`: the spine index and what chose it (`open`, `next`, `previous`,
+`contents`, `link` or `back`). A newly opened book shows its first linear
+spine item with the cause `open`, and nothing else. On Windows,
+`LEANBOOK_TEST_DATA_DIR` names the folder that holds the WebView2 profile,
+so a test can start on a new profile; on Linux the `XDG_*_HOME` variables
+do the same.
 
 Timing events: `process-start`, `window-visible`, `filter-ready` (Linux
 only: WebKit has compiled the request filter, so the web view can start),

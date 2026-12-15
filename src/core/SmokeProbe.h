@@ -9,7 +9,8 @@
 // LEANBOOK_EXTERNAL) while no request leaves the app. It also adds a script
 // to the chapter, which the chapter's Content Security Policy must stop
 // (frameScript stays 0), and checks that the reader's own listeners hear a
-// click in the chapter (heard is 1).
+// click in the chapter (heard is 1). chapter is the spine index of the
+// chapter shown, or -1 with no book.
 
 #include <cstdint>
 #include <string>
@@ -45,8 +46,14 @@ var result = {
   csp: window.__leanbookCspViolations || 0,
   frameText: 0, media: 0, frameScript: 0, heard: 0, scripts: 0, handlers: 0, active: 0, frameTitle: "", broken: 0, external: 0,
   contents: document.querySelectorAll("#contentsList a").length,
-  atStart: 0
+  atStart: 0,
+  chapter: -1
 };
+// The chapter the reader shows, as an index in the spine.
+var pane = document.getElementById("readerPane");
+if (pane && pane.dataset.spine !== undefined) {
+  result.chapter = Number(pane.dataset.spine);
+}
 var scroller = document.getElementById("docScroller");
 if (scroller) {
   // A chapter opens at its start: the top, or the right edge for vertical text.

@@ -263,8 +263,13 @@ LRESULT LeanBookApp::HandleWindowMessage(UINT message, WPARAM wParam, LPARAM lPa
 void LeanBookApp::StartWebView(bool onRecoveryFolder) {
     startOnRecoveryFolder_ = onRecoveryFolder;
     webViewStarted_ = false;
+    // A test run may name its own data folder, so a test can start as a
+    // first launch on a new profile (LEANBOOK_TEST_DATA_DIR).
+    const std::wstring testFolder =
+        options_.testHook ? EnvironmentValue(L"LEANBOOK_TEST_DATA_DIR") : std::wstring();
     const std::filesystem::path dataFolder =
-        std::filesystem::path(LocalAppDataDirectory()) / L"LeanBook";
+        testFolder.empty() ? std::filesystem::path(LocalAppDataDirectory()) / L"LeanBook"
+                           : std::filesystem::path(testFolder);
     const std::wstring userData = WebViewFolder(dataFolder.wstring(), onRecoveryFolder);
     std::error_code ignored;
     std::filesystem::create_directories(userData, ignored);
@@ -766,6 +771,15 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
         }
     } else if (type == "open") {
         PostMessageW(window_, kChooseBooksMessage, 0, 0);
+    } else if (type == "chapter") {
+        // A test run prints each chapter the reader shows and what chose it.
+        const std::optional<unsigned> index = host_json::GetUnsigned(*parsed, "index");
+        if (options_.testHook && index) {
+            if (const std::optional<std::string> line = host_rules::ChapterLine(
+                    *index, host_json::GetString(*parsed, "cause").value_or(""))) {
+                WriteStandardOutput(*line);
+            }
+        }
     } else if (type == "close") {
         if (const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab")) {
             library_.Close(*tab);

@@ -362,7 +362,7 @@
       var index = spineIndexOf(archivePathFromUrl(url));
       if (index >= 0) {
         rememberPlace();
-        showChapter(index, decodeFragment(url.hash));
+        showChapter(index, decodeFragment(url.hash), null, "link");
       }
     }
   }
@@ -583,12 +583,17 @@
     }
   }
 
-  function showChapter(index, fragment, scroll) {
+  // cause says what chose the chapter: open, next, previous, contents, link
+  // or back. A test run prints it (LEANBOOK_CHAPTER), so a chapter that was
+  // not asked for can be traced.
+  function showChapter(index, fragment, scroll, cause) {
     if (!book || index < 0 || index >= book.report.spine.length) {
       return;
     }
     var sameChapter = index === book.spineIndex && frameDocument();
     book.spineIndex = index;
+    elements.readerPane.dataset.spine = String(index);
+    post({ type: "chapter", index: index, cause: cause });
     updateChapterControls();
     if (sameChapter) {
       var element = findFragment(frameDocument(), fragment);
@@ -625,7 +630,7 @@
     if (book) {
       var next = neighbour(book.spineIndex, 1);
       if (next >= 0) {
-        showChapter(next, "");
+        showChapter(next, "", null, "next");
       }
     }
   }
@@ -634,7 +639,7 @@
     if (book) {
       var previous = neighbour(book.spineIndex, -1);
       if (previous >= 0) {
-        showChapter(previous, "");
+        showChapter(previous, "", null, "previous");
       }
     }
   }
@@ -660,7 +665,7 @@
       return;
     }
     var place = book.history.pop();
-    showChapter(place.spine, "", { top: place.top, left: place.left });
+    showChapter(place.spine, "", { top: place.top, left: place.left }, "back");
   }
 
   function onBackButton(event) {
@@ -708,7 +713,7 @@
     }
     event.preventDefault();
     rememberPlace();
-    showChapter(Number(link.dataset.spine), link.dataset.fragment);
+    showChapter(Number(link.dataset.spine), link.dataset.fragment, null, "contents");
     focusBook();
   });
 
@@ -741,6 +746,7 @@
     }
     post({ type: "close", tab: book.tab });
     book = null;
+    delete elements.readerPane.dataset.spine;
     elements.chapterFrame.src = "about:blank";
   }
 
@@ -783,7 +789,7 @@
     while (first < spine.length - 1 && !spine[first].linear) {
       first += 1;
     }
-    showChapter(first, "");
+    showChapter(first, "", null, "open");
     focusBook();
   }
 

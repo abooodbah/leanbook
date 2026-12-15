@@ -544,6 +544,16 @@ void LinuxApp::HandleMessage(JSCValue* message) {
         if (options_.smokeTest) {
             StartSmokeProbe();
         }
+    } else if (type == "chapter") {
+        // A test run prints each chapter the reader shows and what chose it.
+        const std::optional<unsigned> index = host_json::GetUnsigned(*parsed, "index");
+        if (options_.testHook && index) {
+            if (const std::optional<std::string> line = host_rules::ChapterLine(
+                    *index, host_json::GetString(*parsed, "cause").value_or(""))) {
+                std::fwrite(line->data(), 1, line->size(), stdout);
+                std::fflush(stdout);
+            }
+        }
     } else if (type == "close") {
         if (const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab")) {
             library_.Close(static_cast<unsigned>(*tab));

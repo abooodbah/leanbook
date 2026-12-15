@@ -5,6 +5,7 @@
 // section 3).
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -144,6 +145,19 @@ inline std::string BlockedLine(std::string_view url) {
     }
     line.push_back('\n');
     return line;
+}
+
+// The line a test run prints when the reader shows a chapter: its index in
+// the spine and what chose it. Only the causes the reader sends are printed,
+// so the page cannot add other text to the output.
+inline std::optional<std::string> ChapterLine(std::uint64_t index, std::string_view cause) {
+    constexpr std::string_view kCauses[] = {"open", "next", "previous", "contents", "link", "back"};
+    for (const std::string_view known : kCauses) {
+        if (cause == known) {
+            return "LEANBOOK_CHAPTER " + std::to_string(index) + " " + std::string(cause) + "\n";
+        }
+    }
+    return std::nullopt;
 }
 
 }  // namespace leanbook::host_rules
