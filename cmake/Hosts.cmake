@@ -226,5 +226,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         TIMEOUT 120
         ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR};${LEANBOOK_LINUX_TEST_ENVIRONMENT}")
     endforeach()
+
+    # The request guard: present, missing, not a library, and stopping every
+    # request a page without a policy makes (tests/hosts/run_guard.py).
+    foreach(case IN ITEMS present missing broken wiring)
+      add_test(NAME leanbook-linux-guard-${case}
+        COMMAND Python3::Interpreter "${LEANBOOK_ROOT}/tests/hosts/run_guard.py"
+                --exe "$<TARGET_FILE:leanbook>" --module "$<TARGET_FILE:leanbook_request_guard>"
+                --case ${case}
+                --wrapper "${LEANBOOK_XVFB_RUN_EXECUTABLE}" -a -s "-screen 0 1280x900x24")
+      set_tests_properties(leanbook-linux-guard-${case} PROPERTIES
+        TIMEOUT 120
+        ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR};${LEANBOOK_LINUX_TEST_ENVIRONMENT}")
+    endforeach()
   endif()
 endif()

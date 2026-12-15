@@ -139,6 +139,23 @@ void TestHostRules() {
     Check(hr::BlockedLine(std::string(2000, 'a')).size() == std::string("LEANBOOK_BLOCKED \n").size() + 512,
           "a blocked line is bounded");
 
+    // The Linux request guard lets a page ask only for the app itself.
+    Check(hr::IsGuardedRequestAllowed("leanbook://app/reader.html") &&
+              hr::IsGuardedRequestAllowed("LEANBOOK://APP/book/1/1/a.xhtml") &&
+              hr::IsGuardedRequestAllowed("blob:leanbook://app/1f2e") &&
+              hr::IsGuardedRequestAllowed("data:image/png;base64,AAAA") &&
+              hr::IsGuardedRequestAllowed("about:blank"),
+          "the guard lets the app, its blobs, data: and about: through");
+    Check(!hr::IsGuardedRequestAllowed("http://127.0.0.1:9/x.png") &&
+              !hr::IsGuardedRequestAllowed("https://example.com/") &&
+              !hr::IsGuardedRequestAllowed("leanbook://other/x") &&
+              !hr::IsGuardedRequestAllowed("blob:https://example.com/1f2e") &&
+              !hr::IsGuardedRequestAllowed("file:///etc/passwd") &&
+              !hr::IsGuardedRequestAllowed("ws://127.0.0.1:9/") &&
+              !hr::IsGuardedRequestAllowed("") &&
+              !hr::IsGuardedRequestAllowed("leanbook://app/" + std::string(5000, 'a')),
+          "the guard stops every other request");
+
     // Each chapter the reader shows, and why, printed in a test run.
     Check(hr::ChapterLine(0, "open") == std::optional<std::string>("LEANBOOK_CHAPTER 0 open\n") &&
               hr::ChapterLine(2, "contents") ==
@@ -190,6 +207,14 @@ void TestHooks() {
           "a hook with an unreadable value still marks a test run");
     parsed = th::ParseArguments({});
     Check(!parsed.testHook && parsed.paths.empty(), "no arguments is a normal launch");
+    parsed = th::ParseArguments({"--guard-test=8123"});
+    Check(parsed.testHook && parsed.guardTestPort == std::optional<unsigned>(8123u),
+          "the guard test takes a port");
+    Check(!th::ParseArguments({"--guard-test=0"}).guardTestPort &&
+              !th::ParseArguments({"--guard-test=65536"}).guardTestPort &&
+              !th::ParseArguments({"--guard-test=80x"}).guardTestPort &&
+              th::ParseArguments({"--guard-test="}).testHook,
+          "a port outside 1 to 65535 is refused, and still marks a test run");
     parsed = th::ParseArguments({"--screenshot=out.png", "a.epub"});
     Check(parsed.testHook && parsed.screenshotPath == "out.png" &&
               parsed.paths == std::vector<std::string>{"a.epub"} && !parsed.smokeTest,
