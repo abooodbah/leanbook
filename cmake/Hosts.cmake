@@ -78,6 +78,13 @@ if(BUILD_TESTING)
     COMMAND "${LEANBOOK_NODE_EXECUTABLE}" "${LEANBOOK_ROOT}/tests/policy/check-names.mjs"
     WORKING_DIRECTORY "${LEANBOOK_ROOT}")
 
+  # The release files agree on the version and the .epub association, credit
+  # every licence, and nothing publishes or deploys from a branch.
+  add_test(
+    NAME leanbook-release-policy
+    COMMAND "${LEANBOOK_NODE_EXECUTABLE}" "${LEANBOOK_ROOT}/tests/policy/check-release.mjs"
+    WORKING_DIRECTORY "${LEANBOOK_ROOT}")
+
   # The reader's pure functions and its shortcut table, in Node.
   file(GLOB LEANBOOK_READER_TESTS CONFIGURE_DEPENDS "${LEANBOOK_ROOT}/tests/reader/*.test.mjs")
   add_test(

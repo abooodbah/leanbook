@@ -5,6 +5,10 @@ on:
     branches:
       - main
       - 'book/**'
+    # A version tag also drafts a release (the release job below). Nothing
+    # runs on a merge beyond the build and its tests.
+    tags:
+      - 'v*'
   pull_request:
   workflow_dispatch:
 
@@ -19,7 +23,7 @@ jobs:
   windows:
     name: Windows x64
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
 
     steps:
       - name: Check out source
@@ -53,18 +57,21 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Make the Windows ZIP
+        # The release ZIP and its checksum, from the installed layout
+        # (cmake/Packaging.cmake) and scripts/package-release.ps1.
         shell: pwsh
         run: |
-          $stage = Join-Path $env:RUNNER_TEMP 'LeanBook'
-          New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item build/Release/LeanBook.exe, build/Release/WebView2Loader.dll, LICENSE, THIRD_PARTY_NOTICES.md -Destination $stage
-          Copy-Item build/Release/assets -Destination $stage -Recurse
+          $version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          cmake --install build --config Release --prefix dist
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/package-release.ps1 -Version $version -DistPath dist -OutputPath release | Format-List
           New-Item -ItemType Directory -Force -Path artifacts | Out-Null
-          $zip = 'artifacts/LeanBook-windows-x64.zip'
-          Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -CompressionLevel Optimal
-          $size = (Get-Item $zip).Length
-          "LeanBook Windows ZIP: $size bytes" | Tee-Object -FilePath artifacts/zip-size.txt
-          Get-ChildItem -Recurse $stage | ForEach-Object { '{0,10} {1}' -f $_.Length, $_.FullName.Substring($stage.Length + 1) } | Tee-Object -Append -FilePath artifacts/zip-size.txt
+          $zip = Get-Item "release/LeanBook-v$version-windows-x64.zip"
+          "LeanBook Windows ZIP: $($zip.Length) bytes" | Tee-Object -FilePath artifacts/zip-size.txt
+          $dist = (Resolve-Path dist).Path
+          Get-ChildItem -Recurse -File $dist | ForEach-Object { '{0,10} {1}' -f $_.Length, $_.FullName.Substring($dist.Length + 1) } | Tee-Object -Append -FilePath artifacts/zip-size.txt
+          "LEANBOOK_ZIP=$($zip.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "LEANBOOK_PACKAGE_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Fetch LeanDoc 0.6.1 for the comparison
         shell: pwsh
@@ -101,19 +108,42 @@ jobs:
           LEANBOOK_ASSETS_DIR: ${{ github.workspace }}/build/Release/assets
         run: python tests/perf/screenshots.py --exe build/Release/LeanBook.exe --out artifacts/screenshots --views paged find chinese japanese contrast
 
-      - name: Upload the ZIP and the measurements
+      - name: Test the ZIP, its installer and its uninstaller
+        shell: pwsh
+        run: ./tests/hosts/Test-WindowsPackage.ps1 -ZipPath $env:LEANBOOK_ZIP
+
+      - name: Build and test the Store MSIX
+        # Test-signed with a throwaway certificate for the install test only;
+        # nothing is uploaded to the Store.
+        shell: pwsh
+        run: |
+          python tests/fixtures/make_books.py "$env:RUNNER_TEMP/msix-books" --only small
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $result = ./store/msix/New-StorePackage.ps1 -Version $env:LEANBOOK_PACKAGE_VERSION -ReleaseZip $env:LEANBOOK_ZIP `
+            -OutputDirectory (Join-Path $PWD 'release/msix') -SignTestCopy
+          $result | Format-List
+          ./store/msix/Test-StorePackage.ps1 -PackagePath $result.TestPackage -CertificatePath $result.TestCertificate `
+            -TrustTestCertificateOnThisMachine -SampleFile "$env:RUNNER_TEMP/msix-books/small.epub" `
+            -SampleTitle 'The Lantern Keeper' | Format-List
+
+      - name: Upload the packages and the measurements
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: artifacts/
+          path: |
+            artifacts/
+            release/*.zip
+            release/*.zip.sha256
+            release/msix/*.msix
+            release/msix/*.msix.sha256
           if-no-files-found: warn
           retention-days: 14
 
   linux:
     name: Linux x86-64
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Check out source
@@ -131,8 +161,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential cmake dbus-x11 fonts-noto-cjk libgtk-4-dev libwebkitgtk-6.0-dev \
-            ninja-build pkg-config xauth xvfb
+            appstream build-essential cmake dbus-x11 desktop-file-utils fonts-noto-cjk libgtk-4-dev \
+            libwebkitgtk-6.0-dev ninja-build pkg-config xauth xvfb
 
       - name: Install pinned reader assets
         run: npm ci --ignore-scripts --no-audit --no-fund
@@ -191,12 +221,28 @@ jobs:
           dbus-run-session -- python3 tests/perf/screenshots.py --exe build/bin/leanbook --out artifacts/screenshots \
             --views paged find chinese japanese --wrapper xvfb-run -a -s "-screen 0 1280x900x24"
 
-      - name: Upload the measurements
+      - name: Make and test the .deb and the AppImage
+        # Each package is installed (the .deb) or run (the AppImage) and opens
+        # a book with its own assets and request guard; the .deb is removed
+        # again.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bash scripts/package-linux.sh
+          bash scripts/package-appimage.sh --build-dir build/linux-package
+          bash tests/hosts/Test-LinuxPackages.sh release/*.deb release/*.AppImage
+          ls -l release | tee artifacts/linux-packages.txt
+
+      - name: Upload the packages and the measurements
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: linux
-          path: artifacts/
+          path: |
+            artifacts/
+            release/*.deb
+            release/*.deb.sha256
+            release/*.AppImage
+            release/*.AppImage.sha256
           if-no-files-found: warn
           retention-days: 14
 
@@ -264,3 +310,73 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLEANBOOK_BUILD_HOSTS=OFF
           cmake --build build --parallel
           ctest --test-dir build --output-on-failure
+
+  release:
+    name: Draft one verified release
+    # Only for a pushed version tag, and only as a draft: a person reads the
+    # draft and publishes it by hand. A merge never gets here.
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs:
+      - windows
+      - linux
+      - core-fuzz
+      - core-macos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      # Build provenance attestations: a signing identity from GitHub's OIDC
+      # token and write access to the repository's attestation store.
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Check out the release notes
+        uses: actions/checkout@v7
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          path: downloads
+
+      - name: Collect the release files and check their checksums
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          manifest=$(node -p "require('./package.json').version")
+          [[ "$manifest" == "$version" ]] || { echo "package.json says $manifest, the tag $GITHUB_REF_NAME" >&2; exit 1; }
+          mkdir release-assets
+          for file in \
+            "LeanBook-v${version}-windows-x64.zip" "LeanBook-v${version}-windows-x64.zip.sha256" \
+            "LeanBook-v${version}-linux-x86_64.deb" "LeanBook-v${version}-linux-x86_64.deb.sha256" \
+            "LeanBook-v${version}-linux-x86_64.AppImage" "LeanBook-v${version}-linux-x86_64.AppImage.sha256"
+          do
+            found=$(find downloads -type f -name "$file" | head -n 1)
+            [[ -n "$found" ]] || { echo "Missing release file: $file" >&2; exit 1; }
+            cp "$found" release-assets/
+          done
+          (cd release-assets && sha256sum -c *.sha256)
+
+      # Records that these exact files were built by this workflow from this
+      # tag, so a download can be checked with `gh attestation verify`.
+      - name: Attest build provenance of the release files
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release-assets/*.zip
+            release-assets/*.deb
+            release-assets/*.AppImage
+
+      - name: Draft the GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LEANBOOK_TAG: ${{ github.ref_name }}
+        run: |
+          notes="docs/releases/${LEANBOOK_TAG}.md"
+          test -f "$notes"
+          gh release create "$LEANBOOK_TAG" release-assets/* \
+            --verify-tag \
+            --draft \
+            --title "LeanBook $LEANBOOK_TAG" \
+            --notes-file "$notes"
