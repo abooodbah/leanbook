@@ -544,6 +544,7 @@
       var rect = doc.documentElement.getBoundingClientRect();
       var body = doc.body ? doc.body.getBoundingClientRect() : rect;
       frame.style.height = Math.ceil(Math.max(rect.height, body.bottom, 32)) + "px";
+      noteSize(doc, frame.style.height);
       if (book.hold) {
         applyHold();
       }
@@ -632,6 +633,14 @@
         savePlaceSoon();
       }
     }
+  }
+
+  // The last frame heights set, with the chapter each was measured in, for
+  // the smoke probe when a test finds a frame of the wrong height.
+  function noteSize(doc, height) {
+    var log = (elements.readerPane.dataset.sizeLog || "").split(" ").filter(Boolean);
+    log.push((doc.title || "?").replace(/\s+/g, "_").slice(0, 12) + "=" + height);
+    elements.readerPane.dataset.sizeLog = log.slice(-8).join(" ");
   }
 
   // Brings an element of the chapter into view, in the scroller.

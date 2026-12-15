@@ -95,6 +95,7 @@ if (pane && pane.dataset.spine !== undefined) {
       parseFloat(sheetStyle.paddingTop) - parseFloat(sheetStyle.paddingBottom));
   }
   result.windowSize = window.innerWidth + "x" + window.innerHeight;
+  result.sizeLog = pane.dataset.sizeLog || "";
 }
 var firstChapter = document.querySelector("#findList .find-chapter-name");
 result.findFirstChapter = firstChapter ? firstChapter.textContent : "";
@@ -119,6 +120,8 @@ if (scroller) {
   result.pageWidth = scroller.scrollWidth;
   result.frameWidth = frame ? frame.offsetWidth : 0;
   result.chapterWidth = doc && doc.documentElement ? doc.documentElement.scrollWidth : 0;
+  result.frameHeight = frame ? frame.offsetHeight : 0;
+  result.chapterHeight = doc && doc.documentElement ? Math.round(doc.documentElement.getBoundingClientRect().height) : 0;
 }
 if (doc && doc.body) {
   result.frameText = doc.body.textContent.trim().length;
