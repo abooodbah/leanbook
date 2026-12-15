@@ -118,6 +118,14 @@ def launch(args: argparse.Namespace, book: Path, profile: Path | None, listener:
         failures.append(f"chapter lines were {chapters!r}, expected {wanted_chapters!r}")
     if args.expect == "book" and probe.get("chapter") != args.first_chapter:
         failures.append(f"chapter is {probe.get('chapter')!r}, expected {args.first_chapter}")
+    if profile is not None:
+        # The launch must really have used the new profile: WebView2 keeps its
+        # browser data in EBWebView, and the Linux host its compiled filter
+        # in the cache folder.
+        used = (profile / "leanbook_test_data_dir" / "WebView2" / "EBWebView" if sys.platform == "win32"
+                else profile / "xdg_cache_home" / "leanbook" / "content-filters")
+        if not used.is_dir():
+            failures.append(f"the new profile was not used: {used} is missing")
     blocked = [line for line in stdout.splitlines() if line.startswith("LEANBOOK_BLOCKED")]
     if blocked:
         failures.append("blocked requests: " + "; ".join(blocked[:5]))
