@@ -404,6 +404,11 @@ The file names carry the version from `package.json`, and each has a
   `AppRun` checks for them and names the packages to install when they are
   missing. The AppImage tool and runtime are downloaded from pinned
   addresses and checked against pinned SHA-256 digests.
+- **Clean systems.** CI installs the .deb in a clean Ubuntu 24.04 container
+  with apt, opens a book and purges it, and runs the AppImage in clean
+  Ubuntu 24.04, Fedora 45 and Arch Linux containers: first without GTK 4
+  and WebKitGTK 6.0 (it must name what to install), then with them, through
+  its FUSE mount and extracted, and beside another version's assets.
 - **Release.** Only a pushed version tag makes a release, and only as a
   draft: CI checks every file and its checksum, attests their build
   provenance (`actions/attest-build-provenance`), and creates a draft

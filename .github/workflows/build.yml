@@ -246,6 +246,68 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  deb-lifecycle:
+    name: .deb in a clean Ubuntu 24.04
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          name: linux
+          path: .
+
+      - name: Install, open a book and purge in a clean ubuntu:24.04 container
+        shell: bash
+        run: |
+          # WebKit's bwrap sandbox needs unprivileged user namespaces.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          python3 tests/fixtures/make_books.py books --only small
+          deb=$(ls release/*.deb | head -1)
+          docker run --rm --privileged -v "$PWD:/w" -w /w ubuntu:24.04 \
+            bash tests/hosts/Test-DebLifecycle.sh "$deb" books/small.epub
+
+  appimage-lifecycle:
+    name: AppImage in a clean ${{ matrix.distribution }}
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distribution: Ubuntu 24.04
+            image: ubuntu:24.04
+          - distribution: Fedora 45
+            image: fedora:45
+          - distribution: Arch Linux
+            image: archlinux:base-20261129.0.632636
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Download the packages
+        uses: actions/download-artifact@v7
+        with:
+          name: linux
+          path: .
+
+      - name: Run the AppImage in a clean ${{ matrix.image }} container
+        shell: bash
+        run: |
+          # WebKit's bwrap sandbox needs unprivileged user namespaces.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          python3 tests/fixtures/make_books.py books --only small
+          appimage=$(ls release/*.AppImage | head -1)
+          docker run --rm --privileged -v "$PWD:/w" -w /w "${{ matrix.image }}" \
+            bash tests/hosts/Test-AppImageLifecycle.sh "$appimage" books/small.epub
+
   core-fuzz:
     name: Core under sanitizers and fuzzing
     runs-on: ubuntu-24.04
@@ -319,6 +381,8 @@ jobs:
     needs:
       - windows
       - linux
+      - deb-lifecycle
+      - appimage-lifecycle
       - core-fuzz
       - core-macos
     runs-on: ubuntu-latest

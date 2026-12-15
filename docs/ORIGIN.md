@@ -56,6 +56,7 @@ that compare the two apps.
 | `packaging/linux/io.github.abooodbah.leanbook.desktop`, `...metainfo.xml.in` | LeanDoc `packaging/linux/*` | LeanBook's words, `application/epub+zip`, one draft release. |
 | `cmake/Packaging.cmake` | LeanDoc `cmake/Hosts.cmake` (install rules and CPack) | Moved to a file of its own; adds the Windows install layout. |
 | `tests/hosts/Test-DebianPackage.sh` | LeanDoc `tests/hosts/Test-DebianPackage.sh` | Also checks the request guard, `text.js`, `find.js` and the README. |
+| `tests/hosts/Test-DebLifecycle.sh`, `tests/hosts/Test-AppImageLifecycle.sh` | LeanDoc's files of the same names | Open a generated book instead of a document; the .deb test also checks the request guard. |
 | `store/msix/*` | LeanDoc `store/msix/*` | `.epub` only; the install test takes the book's title; the logos drawn again from LeanBook's mark. |
 | `.github/workflows/store-msix.yml` | LeanDoc `.github/workflows/store-msix.yml` | Runs for a version tag or by hand only, and makes its own sample book. |
 
