@@ -345,6 +345,17 @@ void TestLibrary() {
     Check(Has(core::Library::OpenFailedMessage("a.epub"), "\"code\":\"read-failed\""),
           "a file that cannot be read gives read-failed");
     Check(Has(library.Open(nullptr, "b.epub"), "\"code\":\"read-failed\""), "no source gives read-failed");
+
+    // A saved place goes with its book, found by the book's key.
+    core::PlaceStore places;
+    places.Set(first.result.book->Info().key, "v1;0;0/1;12", 5);
+    Check(Has(library.Open(std::make_unique<core::MemorySource>(first.bytes), "moved.epub", &places),
+              "\"fileName\":\"moved.epub\",\"place\":\"v1;0;0/1;12\",\"report\""),
+          "a saved place goes with its book, whatever the file is called");
+    core::PlaceStore others;
+    others.Set("0123456789abcdef", "v1;3;;0", 6);
+    Check(!Has(library.Open(std::make_unique<core::MemorySource>(second.bytes), "second.epub", &others), "\"place\""),
+          "a book with no saved place opens without one");
 }
 
 }  // namespace

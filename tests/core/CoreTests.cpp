@@ -13,6 +13,7 @@
 #include "core/Entities.h"
 #include "core/Epub.h"
 #include "core/Paths.h"
+#include "core/Places.h"
 #include "core/Sha1.h"
 #include "core/Xml.h"
 
@@ -582,6 +583,53 @@ void TestBookKey() {
     Check(c.ok && c.book->Info().key != a.book->Info().key, "a changed package is another book");
 }
 
+void TestPlaces() {
+    Check(core::IsBookKey("0123456789abcdef") && !core::IsBookKey("0123456789ABCDEF") &&
+              !core::IsBookKey("0123456789abcde") && !core::IsBookKey("0123456789abcdeg"),
+          "a book key is 16 lowercase hexadecimal digits");
+    Check(core::IsPlace("v1;0;;0") && core::IsPlace("v1;12;3/0/7;245") && core::IsPlace("v1;1000000;0;1000000"),
+          "a place names the spine index, the element path and the offset");
+    Check(!core::IsPlace("v2;0;;0") && !core::IsPlace("v1;0;0") && !core::IsPlace("v1;01;0;0") &&
+              !core::IsPlace("v1;1000001;0;0") && !core::IsPlace("v1;0;1//2;0") && !core::IsPlace("v1;-1;0;0") &&
+              !core::IsPlace("v1;0;a;0") && !core::IsPlace("v1;0;0;0;0") && !core::IsPlace("v1;0;0;0\n"),
+          "anything else is not a place");
+    std::string deep = "v1;0;0";
+    for (int level = 0; level < 64; ++level) {
+        deep += "/0";
+    }
+    Check(!core::IsPlace(deep + ";0"), "an element path deeper than 64 is refused");
+
+    core::PlaceStore store;
+    Check(store.Set("0123456789abcdef", "v1;2;0/1;5", 100) && store.Get("0123456789abcdef") == "v1;2;0/1;5",
+          "a place is kept for its book");
+    Check(!store.Set("not-a-key", "v1;2;0/1;5", 100) && !store.Set("0123456789abcdef", "my text", 100) &&
+              store.Get("0123456789abcdef") == "v1;2;0/1;5",
+          "a bad key or place changes nothing");
+    store.Set("fedcba9876543210", "v1;0;;0", 101);
+    store.Set("0123456789abcdef", "v1;3;;9", 102);
+    Check(store.Serialize() == "fedcba9876543210\tv1;0;;0\t101\n0123456789abcdef\tv1;3;;9\t102\n",
+          "the file has one line per book, the latest save last");
+
+    core::PlaceStore loaded;
+    loaded.Load("fedcba9876543210\tv1;0;;0\t101\njunk line\n0123456789abcdef\tv1;3;;9\t102\n"
+                "0123456789abcdef\tv1;4;;1\t103\nabcdefabcdefabcd\tv1;0;;0\tnot-a-time\n");
+    Check(loaded.Size() == 2 && loaded.Get("0123456789abcdef") == "v1;4;;1" &&
+              loaded.Get("fedcba9876543210") == "v1;0;;0",
+          "reading the file drops bad lines and keeps the last place for a book");
+
+    core::PlaceStore many;
+    char key[17] = {};
+    for (unsigned book = 0; book < core::kMaximumPlaces + 5; ++book) {
+        std::snprintf(key, sizeof key, "%016x", book);
+        many.Set(key, "v1;0;;0", book);
+    }
+    Check(many.Size() == core::kMaximumPlaces && !many.Get("0000000000000000") && !many.Get("0000000000000004") &&
+              many.Get("0000000000000005") && many.Get("00000000000003ec"),
+          "at most 1,000 books are kept, the oldest dropped first");
+    many.Clear();
+    Check(many.Size() == 0 && many.Serialize().empty(), "clearing forgets every place");
+}
+
 // A large set of damaged books: every truncation length in steps, and bytes
 // overwritten across the whole file. Opening must never crash, and every
 // part of a book that opens must be readable or refused cleanly.
@@ -645,6 +693,7 @@ int main() {
     TestStructureErrors();
     TestLayoutAndDirection();
     TestBookKey();
+    TestPlaces();
     TestDamagedBooks();
     std::cout << checks << " core checks, " << failures << " failed\n";
     return failures == 0 ? 0 : 1;

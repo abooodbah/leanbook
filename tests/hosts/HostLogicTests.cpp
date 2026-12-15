@@ -139,6 +139,11 @@ void TestHostRules() {
     Check(hr::BlockedLine(std::string(2000, 'a')).size() == std::string("LEANBOOK_BLOCKED \n").size() + 512,
           "a blocked line is bounded");
 
+    Check(hr::IsBookFileName("a.epub") && hr::IsBookFileName("/x/Book.EPUB") &&
+              !hr::IsBookFileName(".epub") && !hr::IsBookFileName("a.epub.zip") && !hr::IsBookFileName("a.pdf") &&
+              !hr::IsBookFileName("aepub"),
+          "a book file's name ends in .epub, in any case");
+
     // The Linux request guard lets a page ask only for the app itself.
     Check(hr::IsGuardedRequestAllowed("leanbook://app/reader.html") &&
               hr::IsGuardedRequestAllowed("LEANBOOK://APP/book/1/1/a.xhtml") &&
@@ -162,7 +167,7 @@ void TestHostRules() {
                   std::optional<std::string>("LEANBOOK_CHAPTER 2 contents\n"),
           "a chapter line names the chapter and the cause");
     bool causes = true;
-    for (const char* cause : {"open", "next", "previous", "contents", "link", "back"}) {
+    for (const char* cause : {"open", "next", "previous", "contents", "link", "back", "tab", "place"}) {
         causes = causes && hr::ChapterLine(1, cause).has_value();
     }
     Check(causes, "every cause the reader sends is printed");
@@ -198,10 +203,10 @@ void TestHooks() {
     Check(parsed.paths == std::vector<std::string>{"--smoke-test", "-a.epub"} && !parsed.smokeTest &&
               !parsed.testHook,
           "after -- everything is a path");
-    parsed = th::ParseArguments({"--smoke-test", "a.epub", "b.epub"});
+    parsed = th::ParseArguments({"--smoke-test", "a.epub", "b.epub", "c.epub", "d.epub", "e.epub"});
     Check(parsed.smokeTest && parsed.testHook &&
-              parsed.paths == std::vector<std::string>{"a.epub"},
-          "the smoke test takes at most one book");
+              parsed.paths == std::vector<std::string>{"a.epub", "b.epub", "c.epub", "d.epub"},
+          "the smoke test opens at most four books");
     parsed = th::ParseArguments({"--exit-after-render=3s"});
     Check(parsed.testHook && !parsed.exitAfterRenderMs,
           "a hook with an unreadable value still marks a test run");
@@ -293,6 +298,34 @@ void TestReaderSettings() {
     Check(rs::ReaderUrl(base, Language::System, "ja-JP") == "leanbook://app/reader.html?lang=ja" &&
               rs::ReaderUrl(base, Language::English, "zh-CN") == "leanbook://app/reader.html?lang=en",
           "the reader opens with the resolved language in its query");
+
+    // Reading options: text size, line spacing, page width, font, view and
+    // columns, each from a fixed list.
+    rs::ReadingOptions reading;
+    Check(rs::ReadingOptionsJson(reading) ==
+              "{\"type\":\"reading\",\"textSize\":\"100\",\"lineSpacing\":\"book\",\"pageWidth\":\"medium\","
+              "\"font\":\"book\",\"view\":\"scroll\",\"columns\":\"1\"}",
+          "the defaults are 100%, the book's spacing and font, medium width, scrolling, one column");
+    Check(rs::SetReadingOption(&reading, "TextSize", "150") && rs::SetReadingOption(&reading, "LineSpacing", "1.8") &&
+              rs::SetReadingOption(&reading, "PageWidth", "wide") && rs::SetReadingOption(&reading, "Font", "sans") &&
+              rs::SetReadingOption(&reading, "View", "paged") && rs::SetReadingOption(&reading, "Columns", "2"),
+          "every allowed value is set");
+    Check(reading.textSize == "150" && reading.lineSpacing == "1.8" && reading.pageWidth == "wide" &&
+              reading.font == "sans" && reading.view == "paged" && reading.columns == "2",
+          "each option keeps its value");
+    Check(!rs::SetReadingOption(&reading, "TextSize", "1000") && !rs::SetReadingOption(&reading, "TextSize", "") &&
+              !rs::SetReadingOption(&reading, "Font", "Comic Sans") &&
+              !rs::SetReadingOption(&reading, "PageWidth", "\"};alert(1)//") &&
+              !rs::SetReadingOption(&reading, "Zoom", "100") && reading.textSize == "150" && reading.font == "sans",
+          "a value or name outside the lists changes nothing");
+    std::size_t named = 0;
+    for (const rs::ReadingOptionName& option : rs::kReadingOptionNames) {
+        named += rs::SetReadingOption(&reading, option.name, reading.*option.member) ? 1 : 0;
+    }
+    Check(named == 6, "every saved name reads back");
+    Check(rs::SetReadingOption(&reading, "textSize", "90") && reading.textSize == "90" &&
+              rs::SetReadingOption(&reading, "pageWidth", "full") && reading.pageWidth == "full",
+          "the reader page's names set the same options");
 }
 
 void TestLinks() {

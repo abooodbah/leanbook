@@ -96,6 +96,9 @@ if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
     "cover-first|--book|cover-first|--first-chapter|1|--require|contents=3"
     # Three first launches, each on a new profile, must all start at chapter 1.
     "fresh-profile|--book|japanese-vertical|--fresh-profile|--launches|3|--require|atStart=1")
+  # Reader features in the real window: tabs, places, text options, drops
+  # (tests/hosts/run_scenario.py).
+  set(LEANBOOK_SCENARIOS tabs same-book place clear-places text-options drop drop-not-book)
 endif()
 
 if(WIN32)
@@ -167,6 +170,14 @@ if(WIN32)
                 --exe "$<TARGET_FILE:LeanBook>" ${arguments})
       set_tests_properties(leanbook-windows-book-${name} PROPERTIES
         TIMEOUT 120
+        ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR}")
+    endforeach()
+    foreach(scenario IN LISTS LEANBOOK_SCENARIOS)
+      add_test(NAME leanbook-windows-scenario-${scenario}
+        COMMAND Python3::Interpreter "${LEANBOOK_ROOT}/tests/hosts/run_scenario.py"
+                --exe "$<TARGET_FILE:LeanBook>" --scenario ${scenario})
+      set_tests_properties(leanbook-windows-scenario-${scenario} PROPERTIES
+        TIMEOUT 180
         ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR}")
     endforeach()
   endif()
@@ -248,6 +259,15 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
                 --wrapper "${LEANBOOK_XVFB_RUN_EXECUTABLE}" -a -s "-screen 0 1280x900x24")
       set_tests_properties(leanbook-linux-book-${name} PROPERTIES
         TIMEOUT 120
+        ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR};${LEANBOOK_LINUX_TEST_ENVIRONMENT}")
+    endforeach()
+    foreach(scenario IN LISTS LEANBOOK_SCENARIOS)
+      add_test(NAME leanbook-linux-scenario-${scenario}
+        COMMAND Python3::Interpreter "${LEANBOOK_ROOT}/tests/hosts/run_scenario.py"
+                --exe "$<TARGET_FILE:leanbook>" --scenario ${scenario}
+                --wrapper "${LEANBOOK_XVFB_RUN_EXECUTABLE}" -a -s "-screen 0 1280x900x24")
+      set_tests_properties(leanbook-linux-scenario-${scenario} PROPERTIES
+        TIMEOUT 180
         ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR};${LEANBOOK_LINUX_TEST_ENVIRONMENT}")
     endforeach()
 

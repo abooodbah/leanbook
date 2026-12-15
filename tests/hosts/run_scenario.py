@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Runs one reader scenario in the real LeanBook window (step 4 features).
+
+    run_scenario.py --exe PATH --scenario NAME [--wrapper CMD ...]
+
+A scenario is a list of launches that share one new profile, so a place
+saved in one launch is there in the next. Each launch opens books from
+tests/fixtures/make_books.py with --smoke-test, can pass steps for the
+reader to take (LEANBOOK_TEST_ACTIONS) and a file to drop on the window
+(LEANBOOK_TEST_DROP), and then checks fields of the smoke probe
+(src/core/SmokeProbe.h) and the exact LEANBOOK_CHAPTER lines.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from run_book import MAKE_BOOKS, SMOKE_LINE, read_probe  # noqa: E402
+
+
+def launch(books, actions="", drop="", require=None, lines=None, checks=None):
+    return {"books": books, "actions": actions, "drop": drop, "require": require or {},
+            "lines": lines, "checks": checks or []}
+
+
+def same_place_as(index):
+    """The place must be the one launch `index` ended at."""
+    def check(probe, results):
+        wanted = results[index].get("place")
+        return None if probe.get("place") == wanted and wanted else f"place is {probe.get('place')!r}, expected {wanted!r}"
+    return check
+
+
+def place_kept(probe, results):
+    """The place after the steps is the one marked before them."""
+    marked, place = probe.get("markedPlace"), probe.get("place")
+    return None if marked and place == marked and not place.endswith(";;0") else f"place is {place!r}, marked {marked!r}"
+
+
+def text_scaled(factor):
+    def check(probe, results):
+        before, after = probe.get("markedParagraphPx", 0), probe.get("paragraphPx", 0)
+        if before and abs(after - before * factor) <= 0.6:
+            return None
+        return f"paragraph is {after}px, expected {factor} x {before}px"
+    return check
+
+
+def line_height(ratio):
+    def check(probe, results):
+        size, height = probe.get("paragraphPx", 0), str(probe.get("paragraphLine", ""))
+        try:
+            value = float(height.rstrip("px"))
+        except ValueError:
+            return f"line height is {height!r}"
+        return None if size and abs(value - size * ratio) <= 1 else f"line height is {height}, expected {ratio} x {size}px"
+    return check
+
+
+SCENARIOS = {
+    # Several books as tabs; each tab keeps its place; closing the shown tab
+    # shows its neighbour.
+    "tabs": [launch(
+        ["small", "epub2-ncx"], actions="tab:0;chapter:2;tab:1;tab:0;closeTab",
+        require={"tabs": 1, "activeTab": 0, "chapter": 0, "frameTitle": "Letter 1"},
+        # The first book was never shown before the second opened, so going
+        # back to it opens it at its start.
+        lines=["0 open", "0 open", "0 open", "2 contents", "0 tab", "2 tab", "0 tab"])],
+    # The same book from another file is not opened twice.
+    "same-book": [launch(
+        ["small", "small@copy"], require={"tabs": 1, "activeTab": 0, "chapter": 0},
+        lines=["0 open"])],
+    # A place is remembered and found again, even from a renamed copy of the
+    # file, and in the same spot of its chapter.
+    "place": [
+        launch(["small"], actions="chapter:2;scroll:0.5;mark", require={"chapter": 2},
+               lines=["0 open", "2 contents"], checks=[place_kept]),
+        launch(["small@moved"], require={"chapter": 2}, lines=["2 place"], checks=[same_place_as(0)]),
+    ],
+    # Forgetting all places: the next launch starts at the beginning.
+    "clear-places": [
+        launch(["small"], actions="chapter:2;scroll:0.5;clearPlaces", require={"chapter": 2},
+               lines=["0 open", "2 contents"]),
+        launch(["small"], require={"chapter": 0, "atStart": 1}, lines=["0 open"]),
+    ],
+    # Text options change the chapter and keep the place.
+    "text-options": [launch(
+        ["small"], actions="chapter:1;scroll:0.4;mark;textSize:150;lineSpacing:1.8;font:sans;pageWidth:narrow",
+        require={"chapter": 1, "textSize": "150", "lineSpacing": "1.8", "font": "sans", "widthChoice": "narrow",
+                 "paragraphFont": "IBM Plex Sans"},
+        lines=["0 open", "1 contents"], checks=[place_kept, text_scaled(1.5), line_height(1.8)])],
+    # A dropped book opens as a tab; a dropped file that is not a book does
+    # not, and the reader says why.
+    "drop": [launch(
+        ["small"], actions="wait:1500", drop="epub2-ncx",
+        require={"tabs": 2, "activeTab": 1, "chapter": 0, "frameTitle": "Letter 1"},
+        lines=["0 open", "0 open"])],
+    "drop-not-book": [launch(
+        ["small"], actions="wait:800", drop="notes.txt",
+        require={"tabs": 1, "status": "LeanBook opens .epub files."}, lines=["0 open"])],
+}
+
+
+def book_path(work: Path, name: str) -> Path:
+    """name is a generated book, name@alias a copy of it under another file
+    name, or a plain file name for a file that is not a book."""
+    base, _, alias = name.partition("@")
+    if "." in base:
+        path = work / base
+        path.write_text("Not a book.\n", encoding="utf-8")
+        return path
+    source = work / "books" / f"{base}.epub"
+    if not source.exists():
+        subprocess.run([sys.executable, str(MAKE_BOOKS), str(work / "books"), "--only", base], check=True)
+    if not alias:
+        return source
+    copy = work / alias / f"{alias}-{base}.epub"
+    copy.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(source, copy)
+    return copy
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exe", required=True)
+    parser.add_argument("--scenario", required=True, choices=sorted(SCENARIOS))
+    parser.add_argument("--timeout", type=int, default=90)
+    parser.add_argument("--wrapper", nargs=argparse.REMAINDER, default=[])
+    args = parser.parse_args()
+
+    work = Path(tempfile.mkdtemp(prefix="leanbook-scenario-", dir=os.environ.get("LEANBOOK_TEST_TMP")))
+    profile = work / "profile"
+    env = dict(os.environ)
+    for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "LEANBOOK_TEST_DATA_DIR"):
+        (profile / name.lower()).mkdir(parents=True)
+        env[name] = str(profile / name.lower())
+    env["LEANBOOK_SMOKE_EXPECT"] = "book"
+
+    results: list[dict] = []
+    failed = False
+    for number, step in enumerate(SCENARIOS[args.scenario], start=1):
+        books = [str(book_path(work, name)) for name in step["books"]]
+        env.pop("LEANBOOK_TEST_ACTIONS", None)
+        env.pop("LEANBOOK_TEST_DROP", None)
+        if step["actions"]:
+            env["LEANBOOK_TEST_ACTIONS"] = step["actions"]
+        if step["drop"]:
+            env["LEANBOOK_TEST_DROP"] = str(book_path(work, step["drop"]))
+        run = subprocess.run(list(args.wrapper) + [args.exe, "--smoke-test", *books], env=env,
+                             capture_output=True, timeout=args.timeout)
+        stdout = run.stdout.decode("utf-8", "replace")
+        stderr = run.stderr.decode("utf-8", "replace")
+        failures: list[str] = []
+        match = SMOKE_LINE.search(stderr + "\n" + stdout)
+        probe = read_probe(match.group(2)) if match else {}
+        if not match:
+            failures.append("no smoke result line")
+        elif match.group(1) != "PASS":
+            failures.append("the smoke probe failed")
+        if run.returncode != 0:
+            failures.append(f"exit status {run.returncode}")
+        for key, value in step["require"].items():
+            if probe.get(key) != value:
+                failures.append(f"{key} is {probe.get(key)!r}, expected {value!r}")
+        chapters = [line.strip()[len("LEANBOOK_CHAPTER "):] for line in stdout.splitlines()
+                    if line.startswith("LEANBOOK_CHAPTER")]
+        if step["lines"] is not None and chapters != step["lines"]:
+            failures.append(f"chapter lines were {chapters!r}, expected {step['lines']!r}")
+        for check in step["checks"]:
+            problem = check(probe, results)
+            if problem:
+                failures.append(problem)
+        blocked = [line for line in stdout.splitlines() if line.startswith("LEANBOOK_BLOCKED")]
+        if blocked:
+            failures.append("blocked requests: " + "; ".join(blocked[:5]))
+        results.append(probe)
+        print(f"launch {number}: probe: {json.dumps(probe, ensure_ascii=False)}")
+        for failure in failures:
+            print(f"FAIL launch {number}: {failure}")
+        if failures:
+            print(stderr[-4000:], file=sys.stderr)
+            failed = True
+    if failed:
+        return 1
+    print("PASS")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
