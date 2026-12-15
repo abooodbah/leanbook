@@ -21,3 +21,6 @@ endif()
 
 # The native hosts, the reader assets and their tests.
 include(cmake/Hosts.cmake)
+
+# What the Windows ZIP and the Linux packages hold.
+include(cmake/Packaging.cmake)

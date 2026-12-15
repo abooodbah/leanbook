@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=LeanBook
+GenericName=EPUB Reader
+Comment=Read EPUB books without a library or an account
+Exec=leanbook %F
+Icon=io.github.abooodbah.leanbook
+Terminal=false
+StartupNotify=true
+StartupWMClass=leanbook
+Categories=Office;Viewer;
+MimeType=application/epub+zip;
+Keywords=EPUB;ebook;book;reader;offline;

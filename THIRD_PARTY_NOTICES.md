@@ -11,6 +11,7 @@ below. Their licences apply to those components only.
 | IBM Plex Serif | @fontsource/ibm-plex-serif 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-serif-latin-600-normal.woff2` | https://github.com/IBM/plex |
 | IBM Plex Mono | @fontsource/ibm-plex-mono 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-mono-latin-400-normal.woff2` | https://github.com/IBM/plex |
 | Microsoft WebView2 SDK and Loader | 1.0.4078.44 | BSD-3-Clause style (Microsoft) | `WebView2Loader.dll` in the Windows ZIP only | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
+| AppImage type 2 runtime | 20251108 | MIT; statically links musl libc (MIT), libfuse (LGPL-2.1), squashfuse (BSD-2-Clause), zstd (BSD-3-Clause) and zlib (zlib) | the start of the Linux AppImage only | https://github.com/AppImage/type2-runtime |
 
 miniz and pugixml are kept unchanged in `third_party/`, each with its
 licence file. The font files are copied unmodified from the npm packages
@@ -244,3 +245,54 @@ The build downloads the NuGet package from nuget.org and checks its SHA-256
 `scripts/Get-WebView2Sdk.ps1` before it extracts anything. The Microsoft Edge
 WebView2 Runtime itself is part of Windows or installed by the user and is
 not shipped.
+
+## AppImage type 2 runtime 20251108
+
+Source: https://github.com/AppImage/type2-runtime/releases/tag/20251108
+Licence: MIT, with statically linked libraries under their own licences
+
+The runtime is the small program at the start of the Linux AppImage that
+mounts the rest of the file and starts LeanBook; it is in the AppImage only,
+not in the .deb or the Windows ZIP. `scripts/package-appimage.sh` downloads it
+from the release above and checks its SHA-256
+(`2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d`) before
+it is used. Its source,
+including the source of the libraries it links, is at the address above. Its
+licence file follows unchanged.
+
+    MIT License
+
+    Copyright (c) 2004-23 probonopd
+
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
+
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+    The AppImage runtime executable contains statically linked code from
+    the following third party libraries, which are licensed under
+    the following terms:
+
+    * musl libc, licensed under the terms of
+      https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT
+    * libfuse, licensed under the terms of
+      https://github.com/libfuse/libfuse/blob/master/LGPL2.txt
+    * squashfuse, licensed under the terms of
+      https://github.com/vasi/squashfuse/blob/master/LICENSE
+    * libzstd, licensed under the terms of
+      https://github.com/facebook/zstd/blob/dev/LICENSE
+    * zlib, licensed under the terms of
+      https://zlib.net/zlib_license.html

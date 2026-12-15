@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.abooodbah.leanbook</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>LeanBook</name>
+  <developer id="io.github.abooodbah">
+    <name>Abdulfatah Bahbouh</name>
+  </developer>
+  <summary>Read EPUB books without a library or an account</summary>
+  <description>
+    <p>
+      LeanBook is a small, read-only reader for EPUB books. It opens a book,
+      shows one chapter at a time, and keeps your place in each book on this
+      computer.
+    </p>
+    <p>
+      LeanBook never runs scripts in a book and never fetches anything a book
+      points to. It reads in a scrolling or paged view, finds text across a
+      whole book, and has five themes, in English, Simplified Chinese and
+      Japanese.
+    </p>
+  </description>
+  <launchable type="desktop-id">io.github.abooodbah.leanbook.desktop</launchable>
+  <url type="homepage">https://github.com/abooodbah/leanbook</url>
+  <url type="bugtracker">https://github.com/abooodbah/leanbook/issues</url>
+  <url type="vcs-browser">https://github.com/abooodbah/leanbook</url>
+  <provides>
+    <binary>leanbook</binary>
+    <mediatype>application/epub+zip</mediatype>
+  </provides>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <releases>
+    <release version="0.1.0" type="development" date="2026-12-15">
+      <description>
+        <p>A draft of the first release: EPUB 2 and 3 books in a scrolling or paged view, tabs, a remembered place per book, text options, five themes, Find across the book, and English, Simplified Chinese and Japanese.</p>
+      </description>
+    </release>
+  </releases>
+  <content_rating type="oars-1.1" />
+  <custom>
+    <value key="LeanBook::BuildVersion">@PROJECT_VERSION@</value>
+  </custom>
+</component>

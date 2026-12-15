@@ -5,3 +5,4 @@ dist/
 artifacts/
 build-*/
 __pycache__/
+release/

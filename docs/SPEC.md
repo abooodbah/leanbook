@@ -374,3 +374,39 @@ and range of at least five runs, next to LeanDoc 0.6.1 on the same runner.
   system's highlight colours. WebKitGTK has no forced colours mode, so this
   applies to Windows only.
 
+## 12. Packages
+
+Each package is built and tested in CI on every push; none is published.
+The file names carry the version from `package.json`, and each has a
+`.sha256` file beside it.
+
+- **Windows ZIP** (`LeanBook-vX-windows-x64.zip`): `LeanBook.exe`,
+  `WebView2Loader.dll`, `assets\`, `tools\leanbook-inspect.exe`, the
+  notices, `INSTALL.txt` and `installer\`. It runs where it is extracted.
+  `installer\install.ps1` installs it for the current user in
+  `%LOCALAPPDATA%\Programs\LeanBook` with no administrator rights, and
+  offers LeanBook for `.epub` files in Open With and Default Apps through
+  the `LeanBook.Book` ProgID, whose command is `"LeanBook.exe" -- "%1"`.
+  It takes the default for `.epub` only when no other app owns it.
+  `uninstall.ps1` removes all of it. The archive is reproducible: sorted
+  entries with a fixed time stamp.
+- **Microsoft Store MSIX**: made from the ZIP without the installer, with
+  the same `.epub` association and a `leanbook.exe` command alias. The
+  Store signs it; CI signs a test copy with a throwaway certificate to
+  install and start it, and uploads nothing.
+- **Debian package** (`LeanBook-vX-linux-x86_64.deb`): `/usr/bin/leanbook`,
+  the request guard in `/usr/lib/leanbook/web-process-extension/`, the
+  assets in `/usr/share/leanbook/assets/`, a desktop file for
+  `application/epub+zip`, AppStream metadata and icons. Its dependencies
+  on GTK 4 and WebKitGTK 6.0 are found by `dpkg-shlibdeps`.
+- **AppImage** (`LeanBook-vX-linux-x86_64.AppImage`): the same files under
+  `usr/`. GTK 4 and WebKitGTK 6.0 come from the system, as for the .deb;
+  `AppRun` checks for them and names the packages to install when they are
+  missing. The AppImage tool and runtime are downloaded from pinned
+  addresses and checked against pinned SHA-256 digests.
+- **Release.** Only a pushed version tag makes a release, and only as a
+  draft: CI checks every file and its checksum, attests their build
+  provenance (`actions/attest-build-provenance`), and creates a draft
+  GitHub Release with `docs/releases/vX.md` as its text. A person
+  publishes it. Nothing is deployed or published on a merge.
+

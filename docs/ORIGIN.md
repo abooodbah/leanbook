@@ -49,7 +49,15 @@ that compare the two apps.
 | `third_party/miniz/*`, `third_party/pugixml/*` | LeanDoc `third_party/` | The code and licence files unchanged; the READMEs rewritten for LeanBook. |
 | `tests/hosts/HostLogicTests.cpp` | LeanDoc `tests/hosts/HostLogicTests.cpp` | The checks for the copied headers, plus the request rules and the hook parser. |
 | `THIRD_PARTY_NOTICES.md` | LeanDoc `THIRD_PARTY_NOTICES.md` | Only the parts LeanBook ships. |
-| `.github/workflows/build.yml` | LeanDoc `.github/workflows/build.yml` | Windows and Linux jobs only, with the measurements. |
+| `.github/workflows/build.yml` | LeanDoc `.github/workflows/build.yml` | Windows and Linux jobs only, with the measurements; in step 6 the package jobs and the release job (a draft, for a version tag only). |
+| `scripts/package-release.ps1` | LeanDoc `scripts/package-release.ps1` | LeanBook's files; the signing option removed. |
+| `installer/install.ps1`, `installer/uninstall.ps1`, `installer/README.md` | LeanDoc `installer/*` | Registers `.epub` with the `LeanBook.Book` ProgID instead of the Word types. |
+| `scripts/package-linux.sh`, `scripts/package-appimage.sh`, `packaging/appimage/AppRun` | LeanDoc's files of the same names | LeanBook's names and paths; the AppImage checks that the request guard is inside. |
+| `packaging/linux/io.github.abooodbah.leanbook.desktop`, `...metainfo.xml.in` | LeanDoc `packaging/linux/*` | LeanBook's words, `application/epub+zip`, one draft release. |
+| `cmake/Packaging.cmake` | LeanDoc `cmake/Hosts.cmake` (install rules and CPack) | Moved to a file of its own; adds the Windows install layout. |
+| `tests/hosts/Test-DebianPackage.sh` | LeanDoc `tests/hosts/Test-DebianPackage.sh` | Also checks the request guard, `text.js`, `find.js` and the README. |
+| `store/msix/*` | LeanDoc `store/msix/*` | `.epub` only; the install test takes the book's title; the logos drawn again from LeanBook's mark. |
+| `.github/workflows/store-msix.yml` | LeanDoc `.github/workflows/store-msix.yml` | Runs for a version tag or by hand only, and makes its own sample book. |
 
 ## Written for LeanBook
 
@@ -61,7 +69,13 @@ and in step 2 the EPUB core: `src/core/Epub.*`, `ByteSource.*`, `Paths.*`,
 `tests/fixtures/*`; in step 3 the reading of a book: `src/core/Serve.*`,
 `Css.*`, `Library.*`, `SmokeProbe.h` (its checks follow LeanDoc's smoke
 probe), the book view in `assets/reader.*`, `tests/core/ServeTests.cpp`,
-`tests/hosts/run_book.py` and `tests/perf/screenshots.py`.
+`tests/hosts/run_book.py` and `tests/perf/screenshots.py`; in step 4
+`src/core/Places.*`, `src/core/Find.*`, `assets/find.js`,
+`tests/core/FindTests.cpp` and `tests/hosts/run_scenario.py`; in step 5
+`scripts/host-text.mjs`, `src/core/HostText.h` and the Chinese and Japanese
+strings; in step 6 `tests/hosts/Test-LinuxPackages.sh`,
+`tests/hosts/Test-WindowsPackage.ps1` (its checks follow LeanDoc's
+Windows lifecycle test) and `tests/policy/check-release.mjs`.
 
 ## Not copied
 
