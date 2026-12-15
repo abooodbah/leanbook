@@ -149,7 +149,8 @@
         // As the reader would: the hold on the start or a place ends.
         releaseStart();
         if (book && book.vertical) {
-          scroller.scrollLeft = (scroller.scrollWidth - scroller.clientWidth) * (1 - Number(value));
+          // The view of a vertical chapter scrolls from the right (below).
+          scroller.scrollLeft = -(scroller.scrollWidth - scroller.clientWidth) * Number(value);
         } else {
           scroller.scrollTop = (scroller.scrollHeight - scroller.clientHeight) * Number(value);
         }
@@ -381,12 +382,14 @@
     }
     var frame = elements.chapterFrame;
     if (book.vertical) {
-      // Vertical text starts at the right. When the chapter grows wider (as
-      // its fonts arrive), the view keeps its distance from the right edge,
-      // so the reader stays where they were instead of sliding away from the
-      // start.
+      // Vertical text starts at the right, and so does the view: the reading
+      // area is right to left for a vertical chapter (reader.css), so a
+      // scroll offset of 0 is the chapter's start. When the chapter grows
+      // wider as its fonts arrive, it grows to the left and the view keeps
+      // its place. A view reset by layout lands on the start, not the end.
+      // Measuring from the left edge instead once left a first launch on the
+      // Windows runner at the chapter's far left.
       var scroller = elements.docScroller;
-      var fromRight = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
       // The width first, so a horizontal scrollbar takes its height before
       // the frame's height is fitted to what is left. The page must not
       // scroll up and down: on Windows a vertical scrollbar would take width
@@ -405,8 +408,6 @@
       frame.style.width = Math.ceil(doc.documentElement.scrollWidth) + "px";
       if (book.hold) {
         applyHold();
-      } else {
-        scroller.scrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth - fromRight);
       }
     } else {
       frame.style.width = "";
@@ -435,8 +436,8 @@
   function scrollToStart() {
     var scroller = elements.docScroller;
     scroller.scrollTop = 0;
-    // Vertical writing starts at the right.
-    scroller.scrollLeft = book && book.vertical ? scroller.scrollWidth : 0;
+    // Vertical writing starts at the right, where the view's offset is 0.
+    scroller.scrollLeft = 0;
   }
 
   function findFragment(doc, fragment) {
@@ -839,7 +840,7 @@
   function isAtStart() {
     var scroller = elements.docScroller;
     if (book && book.vertical) {
-      return scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 2;
+      return scroller.scrollLeft >= -2;
     }
     return scroller.scrollTop <= 2;
   }

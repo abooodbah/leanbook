@@ -78,10 +78,13 @@ if (scroller) {
   // A chapter opens at its start: the top, or the right edge for vertical text.
   var vertical = (document.getElementById("readerPane") || root).hasAttribute("data-vertical");
   var maxLeft = scroller.scrollWidth - scroller.clientWidth;
-  result.atStart = (vertical ? scroller.scrollLeft >= maxLeft - 2 : scroller.scrollTop <= 2) ? 1 : 0;
+  // A right-to-left view counts its offset from the right, from 0 down.
+  var fromRight = window.getComputedStyle(scroller).direction === "rtl"
+    ? -scroller.scrollLeft : maxLeft - scroller.scrollLeft;
+  result.atStart = (vertical ? fromRight <= 2 : scroller.scrollTop <= 2) ? 1 : 0;
   // How far the view is from the start, and the sizes behind it, so a
   // failure says why.
-  result.startGap = Math.round(vertical ? maxLeft - scroller.scrollLeft : scroller.scrollTop);
+  result.startGap = Math.round(vertical ? fromRight : scroller.scrollTop);
   result.viewLeft = Math.round(scroller.scrollLeft);
   result.viewWidth = scroller.clientWidth;
   result.pageWidth = scroller.scrollWidth;

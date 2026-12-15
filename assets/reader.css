@@ -1083,16 +1083,24 @@ body {
   --reading-measure: 200rem;
 }
 
-/* A vertical chapter is as tall as the view and scrolls sideways only. */
+/* A vertical chapter is as tall as the view and scrolls sideways only. The
+   reading area is right to left, so it starts at the right with the text,
+   and a scroll offset of 0 is the chapter's start (reader.js sizeFrame). */
 .reader[data-vertical] .doc-scroller {
   overflow-y: hidden;
+  direction: rtl;
+}
+
+.reader[data-vertical] .chapter-sheet,
+.reader[data-vertical] .chapter-note {
+  direction: ltr;
 }
 
 .reader[data-vertical] .chapter-nav,
 .reader[data-vertical] .chapter-note {
   position: sticky;
-  left: var(--space-6);
-  margin-left: 0;
+  right: var(--space-6);
+  margin-right: var(--space-6);
 }
 
 .reader[data-vertical] .chapter-sheet {
