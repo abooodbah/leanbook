@@ -27,21 +27,39 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
   books, broken and missing chapters, and readable dark themes. The hostile
   book runs on both hosts with a local listener that must receive nothing.
   CI is green on Windows and Linux, with screenshots of three generated
-  books on both.
+  books on both. Accepted after review.
+
+## In progress
+
+- Step 4, reader features (`book/features`). Done so far: a newly opened
+  book starts at its first linear chapter, and nothing else picks a
+  chapter while it opens. Each chapter change carries its cause (open,
+  next, previous, contents, link, back), which a test run or
+  `--trace-timing` prints as `LEANBOOK_CHAPTER`. Every book test checks
+  it, a generated book with a non-linear cover checks the first linear
+  chapter, and a test opens the vertical book three times on new profiles.
+- Not yet: drag and drop, tabs, the remembered place, paged view, text
+  options and find; the file type registration that lets a file manager
+  start LeanBook with a book (step 6).
 
 ## Waiting
 
-- Review of steps 1 to 3 before step 4, as the plan asks.
-- Not yet: drag and drop, tabs, the remembered place, paged view, text
-  options and find (step 4); the file type registration that lets a file
-  manager start LeanBook with a book (step 6).
+- An answer on the Linux start-up fix (below) before step 4 goes on.
 
 ## Open questions
 
+- On a real PC the vertical test book once opened at its third chapter,
+  on a first launch with a new profile, and could not be reproduced. No
+  code path picks a chapter by itself: only opening a book, Next,
+  Previous, the contents, a link and Back do, and only opening runs
+  without input. The chapter lines now say which one did it.
 - On the Linux runner, some LeanBook runs reach the first page about 0.4 s
-  later than the others; LeanDoc's runs on the same runner do not. It did
-  not happen in a local container. Cause not found yet; each measured run
-  now keeps every timing step to show where the time goes.
+  later than the others. Two measurement-only CI runs on a scratch branch
+  found the cause: the request filter. Without it, 0 of 40 runs were slow;
+  with it, 9 of 20 and 4 of 20. The closed proxy makes no difference (9 of
+  20 slow without it). Adding the filter before the web view exists (4 of
+  20) or loading it compiled from its store (3 of 20) does not help. A fix
+  is proposed and waits for an answer.
 - On the Windows runner, something moved a new vertical chapter back to the
   far left after the reader had placed it at its start. The reader now
   holds a new chapter at its start (below), but the cause was not found.
