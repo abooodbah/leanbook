@@ -85,6 +85,14 @@ if(BUILD_TESTING)
     COMMAND "${LEANBOOK_NODE_EXECUTABLE}" "${LEANBOOK_ROOT}/tests/policy/check-release.mjs"
     WORKING_DIRECTORY "${LEANBOOK_ROOT}")
 
+  # The README, changelog, release notes and draft site agree with the build,
+  # give only measured numbers, list the reader's keys, and follow the
+  # writing rules.
+  add_test(
+    NAME leanbook-docs-policy
+    COMMAND "${LEANBOOK_NODE_EXECUTABLE}" "${LEANBOOK_ROOT}/tests/policy/check-docs.mjs"
+    WORKING_DIRECTORY "${LEANBOOK_ROOT}")
+
   # The reader's pure functions and its shortcut table, in Node.
   file(GLOB LEANBOOK_READER_TESTS CONFIGURE_DEPENDS "${LEANBOOK_ROOT}/tests/reader/*.test.mjs")
   add_test(
