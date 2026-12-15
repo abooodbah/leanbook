@@ -254,7 +254,11 @@
       }
       // The height sets how many columns the text needs.
       frame.style.width = Math.ceil(doc.documentElement.scrollWidth) + "px";
-      scroller.scrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth - fromRight);
+      if (book.holdStart) {
+        scrollToStart();
+      } else {
+        scroller.scrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth - fromRight);
+      }
     } else {
       frame.style.width = "";
       var rect = doc.documentElement.getBoundingClientRect();
@@ -427,6 +431,9 @@
       event.preventDefault();
     }, true);
     doc.addEventListener("keydown", onChapterKey);
+    ["wheel", "keydown", "pointerdown", "touchstart"].forEach(function (type) {
+      doc.addEventListener(type, releaseStart, { capture: true, passive: true });
+    });
     doc.addEventListener("mouseup", onBackButton);
     if (html.hasAttribute("data-leanbook-broken")) {
       showChapterNote(t("chapter.broken", { name: chapterName(book.spineIndex) }),
@@ -434,12 +441,14 @@
     }
     var target = findFragment(doc, book.pendingFragment);
     book.pendingFragment = "";
+    book.holdStart = false;
     if (target) {
       scrollToElement(target);
     } else if (book.pendingScroll) {
       elements.docScroller.scrollTop = book.pendingScroll.top;
       elements.docScroller.scrollLeft = book.pendingScroll.left;
     } else {
+      book.holdStart = true;
       scrollToStart();
     }
     book.pendingScroll = null;
@@ -449,6 +458,33 @@
   }
 
   elements.chapterFrame.addEventListener("load", onChapterLoaded);
+
+  // A chapter that opens at its start stays there until the reader first
+  // scrolls, types, clicks or touches. Layout can still move the view while
+  // fonts and pictures arrive; on the Windows runner a vertical chapter was
+  // seen back at the far left after it had been placed at its start.
+  function isAtStart() {
+    var scroller = elements.docScroller;
+    if (book && book.vertical) {
+      return scroller.scrollLeft >= scroller.scrollWidth - scroller.clientWidth - 2;
+    }
+    return scroller.scrollTop <= 2;
+  }
+
+  function releaseStart() {
+    if (book) {
+      book.holdStart = false;
+    }
+  }
+
+  elements.docScroller.addEventListener("scroll", function () {
+    if (book && book.holdStart && !isAtStart()) {
+      scrollToStart();
+    }
+  });
+  ["wheel", "keydown", "pointerdown", "touchstart"].forEach(function (type) {
+    elements.docScroller.addEventListener(type, releaseStart, { capture: true, passive: true });
+  });
 
   // Chapters
 
@@ -722,7 +758,8 @@
       pendingScroll: null,
       vertical: false,
       history: [],
-      resizeObserver: null
+      resizeObserver: null,
+      holdStart: false
     };
     elements.statePane.hidden = true;
     elements.readerPane.hidden = false;
