@@ -848,7 +848,8 @@
       return;
     }
     var region = visibleRegion();
-    var lead = book.hold === place ? book.holdLead || 0 : 0;
+    var share = book.hold === place ? book.holdLead || 0 : 0;
+    var lead = Math.round(share * (book.vertical ? elements.docScroller.clientWidth : elements.docScroller.clientHeight));
     if (book.vertical) {
       elements.docScroller.scrollLeft += box.right - region.right + lead;
     } else {
@@ -1065,7 +1066,8 @@
 
   // The hold is shown on the reader for the smoke probe, so a test that
   // finds the view moved can tell whether the hold had ended.
-  // lead is space in pixels left above a held place in the scrolling view.
+  // lead is the share of the view left above a held place in the scrolling
+  // view, worked out each time the view is placed.
   function setHold(hold, lead) {
     if (book) {
       book.hold = hold;
@@ -1122,6 +1124,20 @@
       holdPlace();
       sizeFrame();
     }).observe(elements.docScroller);
+    // The page is the sheet's inside. Its size can change after the pages
+    // were measured, as when two columns widen it: on the Windows runner a
+    // page measured before that kept one column's width.
+    new window.ResizeObserver(function () {
+      var box = book && book.pageBox;
+      if (!box || !isPaged()) {
+        return;
+      }
+      var now = measurePageBox();
+      if (now.width !== box.width || now.height !== box.height || now.columns !== box.columns) {
+        holdPlace();
+        sizeFrame();
+      }
+    }).observe(elements.chapterSheet);
   }
 
   // Chapters
@@ -1754,10 +1770,8 @@
     var path = element ? elementPath(doc.body, element) : null;
     if (path !== null) {
       // A third of the view is left above the result in the scrolling view.
-      var scroller = elements.docScroller;
-      var lead = Math.round((book.vertical ? scroller.clientWidth : scroller.clientHeight) / 3);
       var offset = textOffset(doc, element, range.startContainer, range.startOffset);
-      setHold("v1;" + book.spineIndex + ";" + path + ";" + offset, lead);
+      setHold("v1;" + book.spineIndex + ";" + path + ";" + offset, 1 / 3);
       applyHold();
     }
     savePlace();
