@@ -3,10 +3,18 @@
 window with --smoke-test and checks what the reader page reports.
 
     run_book.py --exe PATH --book NAME [--expect STATE] [--require KEY=VALUE ...]
+                [--first-chapter N] [--launches N] [--fresh-profile]
                 [--hostile] [--wrapper CMD ...]
 
 --expect is the reader's state: book, error or empty. Each --require names a
 field of the smoke probe (src/core/SmokeProbe.h) and its value.
+
+A newly opened book starts at its first linear chapter, --first-chapter
+(0 unless given), and nothing else picks a chapter while it opens: the
+host must print exactly one LEANBOOK_CHAPTER line, "<index> open", and the
+probe must find that chapter shown. A book that does not open prints none.
+--launches opens the book that many times; with --fresh-profile each launch
+has new, empty settings, cache and WebView2 folders, as on a first launch.
 
 --hostile opens hostile.epub, whose every remote reference points at a local
 TCP listener this script runs. The test fails if the listener receives any
@@ -72,34 +80,16 @@ class Listener:
         self.server.close()
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--exe", required=True)
-    parser.add_argument("--book", required=True)
-    parser.add_argument("--expect", default="book")
-    parser.add_argument("--require", action="append", default=[])
-    parser.add_argument("--hostile", action="store_true")
-    parser.add_argument("--timeout", type=int, default=90)
-    parser.add_argument("--wrapper", nargs=argparse.REMAINDER, default=[],
-                        help="a command to run the app under, such as xvfb-run -a")
-    args = parser.parse_args()
-
-    listener = Listener() if args.hostile else None
-    work = Path(tempfile.mkdtemp(prefix="leanbook-book-", dir=os.environ.get("LEANBOOK_TEST_TMP")))
-    make = [sys.executable, str(MAKE_BOOKS), str(work), "--only", args.book]
-    if listener:
-        make += ["--hostile-port", str(listener.port)]
-    subprocess.run(make, check=True)
-    book = work / f"{args.book}.epub"
-
+def launch(args: argparse.Namespace, book: Path, profile: Path | None, listener: Listener | None) -> tuple[list[str], dict, str]:
     env = dict(os.environ)
     env["LEANBOOK_SMOKE_EXPECT"] = args.expect
+    if profile is not None:
+        for name in ("XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "LEANBOOK_TEST_DATA_DIR"):
+            folder = profile / name.lower()
+            folder.mkdir(parents=True)
+            env[name] = str(folder)
     command = list(args.wrapper) + [args.exe, "--smoke-test", str(book)]
-    try:
-        run = subprocess.run(command, env=env, capture_output=True, timeout=args.timeout)
-    finally:
-        if listener:
-            listener.stop()
+    run = subprocess.run(command, env=env, capture_output=True, timeout=args.timeout)
     stdout = run.stdout.decode("utf-8", "replace")
     stderr = run.stderr.decode("utf-8", "replace")
 
@@ -122,6 +112,12 @@ def main() -> int:
         actual = probe.get(key)
         if str(actual) != value:
             failures.append(f"{key} is {actual!r}, expected {value}")
+    chapters = [line.strip() for line in stdout.splitlines() if line.startswith("LEANBOOK_CHAPTER")]
+    wanted_chapters = [f"LEANBOOK_CHAPTER {args.first_chapter} open"] if args.expect == "book" else []
+    if chapters != wanted_chapters:
+        failures.append(f"chapter lines were {chapters!r}, expected {wanted_chapters!r}")
+    if args.expect == "book" and probe.get("chapter") != args.first_chapter:
+        failures.append(f"chapter is {probe.get('chapter')!r}, expected {args.first_chapter}")
     blocked = [line for line in stdout.splitlines() if line.startswith("LEANBOOK_BLOCKED")]
     if blocked:
         failures.append("blocked requests: " + "; ".join(blocked[:5]))
@@ -132,14 +128,49 @@ def main() -> int:
         wanted = f"LEANBOOK_EXTERNAL http://127.0.0.1:{listener.port}/page.html"
         if external != [wanted]:
             failures.append(f"web link lines were {external!r}, expected [{wanted!r}]")
+    return failures, probe, stderr
 
-    print(f"book: {args.book}; probe: {json.dumps(probe, ensure_ascii=False)}")
-    if listener:
-        print(f"listener connections: {listener.connections}")
-    for failure in failures:
-        print("FAIL " + failure)
-    if failures:
-        print(stderr[-4000:], file=sys.stderr)
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exe", required=True)
+    parser.add_argument("--book", required=True)
+    parser.add_argument("--expect", default="book")
+    parser.add_argument("--require", action="append", default=[])
+    parser.add_argument("--first-chapter", type=int, default=0)
+    parser.add_argument("--launches", type=int, default=1)
+    parser.add_argument("--fresh-profile", action="store_true")
+    parser.add_argument("--hostile", action="store_true")
+    parser.add_argument("--timeout", type=int, default=90)
+    parser.add_argument("--wrapper", nargs=argparse.REMAINDER, default=[],
+                        help="a command to run the app under, such as xvfb-run -a")
+    args = parser.parse_args()
+
+    work = Path(tempfile.mkdtemp(prefix="leanbook-book-", dir=os.environ.get("LEANBOOK_TEST_TMP")))
+    failed = False
+    for number in range(1, args.launches + 1):
+        listener = Listener() if args.hostile else None
+        make = [sys.executable, str(MAKE_BOOKS), str(work / f"books-{number}"), "--only", args.book]
+        if listener:
+            make += ["--hostile-port", str(listener.port)]
+        subprocess.run(make, check=True)
+        book = work / f"books-{number}" / f"{args.book}.epub"
+        profile = work / f"profile-{number}" if args.fresh_profile else None
+        try:
+            failures, probe, stderr = launch(args, book, profile, listener)
+        finally:
+            if listener:
+                listener.stop()
+        label = f"launch {number}: " if args.launches > 1 else ""
+        print(f"{label}book: {args.book}; probe: {json.dumps(probe, ensure_ascii=False)}")
+        if listener:
+            print(f"{label}listener connections: {listener.connections}")
+        for failure in failures:
+            print(f"FAIL {label}{failure}")
+        if failures:
+            print(stderr[-4000:], file=sys.stderr)
+            failed = True
+    if failed:
         return 1
     print("PASS")
     return 0

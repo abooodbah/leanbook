@@ -138,6 +138,21 @@ void TestHostRules() {
           "a blocked request is one printable line");
     Check(hr::BlockedLine(std::string(2000, 'a')).size() == std::string("LEANBOOK_BLOCKED \n").size() + 512,
           "a blocked line is bounded");
+
+    // Each chapter the reader shows, and why, printed in a test run.
+    Check(hr::ChapterLine(0, "open") == std::optional<std::string>("LEANBOOK_CHAPTER 0 open\n") &&
+              hr::ChapterLine(2, "contents") ==
+                  std::optional<std::string>("LEANBOOK_CHAPTER 2 contents\n"),
+          "a chapter line names the chapter and the cause");
+    bool causes = true;
+    for (const char* cause : {"open", "next", "previous", "contents", "link", "back"}) {
+        causes = causes && hr::ChapterLine(1, cause).has_value();
+    }
+    Check(causes, "every cause the reader sends is printed");
+    Check(!hr::ChapterLine(1, "").has_value() && !hr::ChapterLine(1, "Open").has_value() &&
+              !hr::ChapterLine(1, "open\nLEANBOOK_EXTERNAL x").has_value() &&
+              !hr::ChapterLine(1, "scroll").has_value(),
+          "any other cause is not printed");
 }
 
 void TestHooks() {

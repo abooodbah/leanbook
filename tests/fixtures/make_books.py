@@ -122,13 +122,14 @@ class Book:
 
     def add(self, path: str, data: str | bytes, media_type: str, item_id: str,
             properties: str = "", compress: bool = True, in_spine: bool = False,
-            nav_title: str = "", nav_level: int = 1) -> None:
+            nav_title: str = "", nav_level: int = 1, linear: bool = True) -> None:
         raw = data.encode("utf-8") if isinstance(data, str) else data
         self.files.append((path, raw, compress))
         extra = f' properties="{properties}"' if properties else ""
         self.manifest.append(f'<item id="{item_id}" href="{path}" media-type="{media_type}"{extra}/>')
         if in_spine:
-            self.spine.append(f'<itemref idref="{item_id}"/>')
+            self.spine.append(f'<itemref idref="{item_id}"/>' if linear else
+                              f'<itemref idref="{item_id}" linear="no"/>')
         if nav_title:
             self.nav.append((nav_level, nav_title, path))
 
@@ -316,6 +317,17 @@ def japanese(out: Path) -> None:
     book.write(out / "japanese-vertical.epub")
 
 
+def cover_first(out: Path) -> None:
+    """A cover page outside the reading order (linear="no") before three
+    chapters. A newly opened book starts at its first linear chapter."""
+    rng = random.Random(9)
+    book = Book("The Glass Ferry", "Lio Marsh")
+    book.add("Text/cover.xhtml", chapter("Cover", "<h1>The Glass Ferry</h1><p>Lio Marsh</p>"),
+             "application/xhtml+xml", "coverpage", in_spine=True, linear=False)
+    add_text_chapters(book, rng, 3, 4, title_prefix="Crossing")
+    book.write(out / "cover-first.epub")
+
+
 def chinese(out: Path) -> None:
     book = Book("果园来信", "林 默", lang="zh-CN")
     book.add("Styles/book.css", CSS, "text/css", "css")
@@ -483,6 +495,7 @@ BOOKS = {
     "arabic-rtl": arabic, "japanese-vertical": japanese, "chinese": chinese, "no-contents": no_contents,
     "broken-chapter": broken_chapter, "paths": paths, "utf16": utf16, "fixed-layout": fixed_layout,
     "obfuscated-fonts": obfuscated_fonts, "drm": drm, "zip-bomb": zip_bomb, "hostile": hostile,
+    "cover-first": cover_first,
 }
 
 

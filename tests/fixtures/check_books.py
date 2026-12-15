@@ -39,6 +39,7 @@ EXPECTED: dict[str, dict] = {
     "drm": {"ok": False, "errorCode": "drm"},
     "zip-bomb": {"ok": False, "errorCode": "compression-ratio"},
     "hostile": {"ok": True, "spine": 2},
+    "cover-first": {"ok": True, "title": "The Glass Ferry", "spine": 4, "contents": 3, "linear": [False, True, True, True]},
 }
 
 # Parts read through the core: (book, archive path, check).
@@ -77,6 +78,9 @@ def main() -> int:
         for key, value in expected.items():
             if key in ("spine", "contents"):
                 check(len(report[key]) == value, f"{name}: {key} has {len(report[key])} entries, expected {value}")
+            elif key == "linear":
+                linear = [item.get("linear") for item in report["spine"]]
+                check(linear == value, f"{name}: the spine's linear flags are {linear}, expected {value}")
             elif key == "notices":
                 for notice in value:
                     check(notice in report["notices"], f"{name}: notice {notice} missing from {report['notices']}")

@@ -77,7 +77,8 @@ endif()
 # Windows: Win32 + WebView2 ------------------------------------------------------
 # Books from tests/fixtures/make_books.py opened in the real window on each
 # system (tests/hosts/run_book.py): name|arguments, the arguments separated
-# by "|". The hostile book also checks that no request leaves the app.
+# by "|". The hostile book also checks that no request leaves the app. Every
+# book must open at its first linear chapter (tests/hosts/run_book.py).
 if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set(LEANBOOK_BOOK_CASES
@@ -90,7 +91,11 @@ if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
     "arabic-rtl|--book|arabic-rtl|--require|contents=3"
     "japanese-vertical|--book|japanese-vertical|--require|contents=3|--require|atStart=1"
     "paths|--book|paths|--require|contents=2"
-    "fixed-layout|--book|fixed-layout|--require|media=1")
+    "fixed-layout|--book|fixed-layout|--require|media=1"
+    # A cover outside the reading order: the book starts at the first linear chapter.
+    "cover-first|--book|cover-first|--first-chapter|1|--require|contents=3"
+    # Three first launches, each on a new profile, must all start at chapter 1.
+    "fresh-profile|--book|japanese-vertical|--fresh-profile|--launches|3|--require|atStart=1")
 endif()
 
 if(WIN32)
