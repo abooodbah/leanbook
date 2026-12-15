@@ -1,8 +1,8 @@
 # LeanBook pull requests
 
-Three branches, each based on the one before, all on `main` at `c4b5ef6`.
+Four branches, each based on the one before, all on `main` at `c4b5ef6`.
 Open them in this order. Each has green CI on GitHub Actions at the head
-named below. Every figure in the measurement tables is from a GitHub CI
+named below. The fourth, step 4, is still in progress. Every figure in the measurement tables is from a GitHub CI
 runner (`windows-2025-vs2026` and `ubuntu-24.04` images), not from a real
 PC. The mutation runs were made in a Linux container, not on CI; each table
 says so.
@@ -12,6 +12,7 @@ says so.
 | 1 | `book/scaffold` | `main` | Scaffold LeanBook: an empty window on Windows and Linux |
 | 2 | `book/core` | `book/scaffold` | Add the EPUB core: ZIP in place, package, spine, contents and limits |
 | 3 | `book/reading` | `book/core` | Read books: chapters from allow lists, served by both hosts |
+| 4 | `book/features` | `book/reading` | Reader features (in progress, not ready to open) |
 
 How the figures were taken: five runs after one warm-up launch, on the same
 runner as LeanDoc 0.6.1 (its released Windows ZIP, and a Linux build from
@@ -467,6 +468,27 @@ added to the web view, and the network session's proxy pointed at a closed
 port. I have not tested whether either causes the slow runs. In the
 container no run was slow.
 
+Update after the review: two measurement-only CI runs on a scratch branch,
+`book/scratch-linux-startup`, measured the small book 20 times in each
+form, five runs at a time, taking turns on one runner. A run counts as
+slow when it is more than 200 ms above the slowest run without the filter
+in the same CI run.
+
+| CI run | Form | First page | Slow runs | Peak private memory, median |
+| --- | --- | --- | --- | --- |
+| 49528697576 | as built | 670 ms (603 to 1033) | 9 of 20 | 222.3 MiB |
+| 49528697576 | request filter off | 623 ms (602 to 656) | 0 of 20 | 227.1 MiB |
+| 49528697576 | closed proxy off | 640.5 ms (601 to 1051) | 9 of 20 | 221.7 MiB |
+| 49530224887 | as built | 763.5 ms (708 to 1153) | 4 of 20 | 221.5 MiB |
+| 49530224887 | request filter off | 744.5 ms (688 to 797) | 0 of 20 | 227.7 MiB |
+| 49530224887 | filter added before the web view exists | 755.5 ms (715 to 1159) | 4 of 20 | 219.9 MiB |
+| 49530224887 | compiled filter loaded from its store | 763 ms (743 to 1137) | 3 of 20 | 222.4 MiB |
+
+The request filter causes the slow runs; the closed proxy does not. The
+two ways of keeping the filter that were tried do not help. Without the
+filter the tree peaked about 5 to 6 MiB higher; I have not looked into
+why. A fix is proposed and waits for an answer; this branch is unchanged.
+
 What costs most: the image-heavy book. Its first page took 886 ms on
 Windows and 857 ms on Linux at the median. Its tree peaked at 94.1 MiB on
 Windows (107.3 MiB in the worst run) and 256.6 MiB on Linux, 12.0 MiB above
@@ -511,3 +533,120 @@ All in English. No Chinese or Japanese strings yet (step 5). New keys:
 - All Windows checks ran on a CI runner. Nobody has opened a book on a real
   Windows or Linux PC, used a screen reader with it, or tried a high
   contrast theme.
+
+## 4. Reader features (in progress, not ready to open)
+
+- Branch: `book/features`, head `65dbe76`
+- Base: `book/reading`
+- Title when it is ready: to be set when step 4 is done.
+- Commits so far:
+  - `afb187a` tests only. It fails in CI (run 49530281256) on both systems:
+    `HostLogicTests.cpp(143,15): error C2039: 'ChapterLine': is not a member of 'leanbook::host_rules'`
+    on Windows and `HostLogicTests.cpp:143:15: error: ‘ChapterLine’ is not a member of ‘hr’`
+    on Linux.
+  - `a3ec461` each chapter change carries its cause.
+  - `47b0fb5` the fresh-profile test checks that the new profile was used.
+  - `65dbe76` progress notes.
+- CI: run 49532291885 at `65dbe76`. Windows x64: 20 of 20 tests passed.
+  Linux x86-64: 20 of 20. Core under sanitizers and fuzzing: 3 of 3, then
+  libFuzzer: `Done 77235 runs in 121 second(s)`, peak RSS 251 MB, no crash.
+  Core on macOS (no host): 3 of 3.
+
+### What changed and why
+
+On a real PC the vertical test book once opened at its third chapter, on
+a first launch with a new profile, and it could not be reproduced. I read
+every path in the reader that picks a chapter. A book opens at its first
+linear spine item (chapter 1 in that book); after that only Next,
+Previous, the contents, a link in the book and Back change the chapter,
+and each of those needs a click or a key. The Windows host never asks the
+reader for a chapter, and its browser keys are off. I found no path that
+picks another chapter without input.
+
+So the start is now checked, and a chapter change can be traced:
+
+- Each chapter change carries its cause: `open`, `next`, `previous`,
+  `contents`, `link` or `back`. In a test run, or with `--trace-timing`,
+  the host prints it as `LEANBOOK_CHAPTER <index> <cause>`. Only these six
+  causes are printed, so the page cannot add other text to the output.
+  Running `LeanBook.exe --trace-timing book.epub > trace.txt` on a PC shows
+  what chose each chapter.
+- The reader marks the chapter it shows, and the smoke probe reads it.
+- Every book test requires exactly one chapter line, `<first> open`, for
+  the first linear chapter, and the probe must find that chapter shown. A
+  book that does not open must print none.
+- A new generated book, `cover-first` ("The Glass Ferry" by Lio Marsh),
+  puts a cover outside the reading order (`linear="no"`) before three
+  chapters. It must open at its second spine item.
+- A new test opens the vertical book three times, each on a new profile:
+  new settings, cache and WebView2 folders. On Windows a test run may name
+  its own data folder (`LEANBOOK_TEST_DATA_DIR`); on Linux the `XDG_*_HOME`
+  variables do it. The test checks that each new profile was used.
+
+### Tests
+
+- `leanbook-host-logic`: the chapter line format and its six causes.
+- `leanbook-core-books`: 85 checks (6 more: the new book and its linear
+  flags).
+- `leanbook-{windows,linux}-book-*`: twelve per system (two more:
+  `cover-first` and `fresh-profile`), each with the chapter checks above.
+
+### Mutation results
+
+Run in a Linux container, not on CI, at `a3ec461`. Window command:
+`cmake --build build && dbus-run-session -- ctest --test-dir build -R 'leanbook-linux-book-(small|cover-first|fresh-profile)' --output-on-failure --timeout 120`.
+Logic command: `cmake --build build --target leanbook_host_logic_tests && ctest --test-dir build -R 'leanbook-host-logic' --output-on-failure --timeout 120`.
+After each was reverted: `100% tests passed, 0 tests failed out of 20`.
+
+| # | File | Mutation | Command | First failing line |
+| --- | --- | --- | --- | --- |
+| F1 | `assets/reader.js` | a new book opens at its last spine item | window | `leanbook-linux-book-small`: `FAIL chapter lines were ['LEANBOOK_CHAPTER 4 open'], expected ['LEANBOOK_CHAPTER 0 open']` |
+| F2 | `assets/reader.js` | the loop that skips non-linear items replaced by `while (false)` | window | `leanbook-linux-book-cover-first`: `FAIL chapter lines were ['LEANBOOK_CHAPTER 0 open'], expected ['LEANBOOK_CHAPTER 1 open']` |
+| F3 | `assets/reader.js` | Next run twice right after a book opens (the chapter-3 symptom) | window | `leanbook-linux-book-small`: `FAIL chapter lines were ['LEANBOOK_CHAPTER 0 open', 'LEANBOOK_CHAPTER 1 next', 'LEANBOOK_CHAPTER 2 next'], expected ['LEANBOOK_CHAPTER 0 open']` |
+| F4 | `src/core/HostRules.h` | `ChapterLine` prints any cause that is not empty | logic | `FAIL  any other cause is not printed` |
+| F5 | `assets/reader.js` | the reader no longer marks the chapter it shows | window | `leanbook-linux-book-small`: `FAIL chapter is -1, expected 0` |
+
+Survivors: none. Not run: a mutation of the Windows data-folder hook; the
+Windows fresh-profile test is the check for it.
+
+### Measurements
+
+CI run 49532291885 at `65dbe76`, on the CI runners named at the top. Step 4
+has changed little yet, so these mostly show how much runners differ: the
+same LeanDoc took 468 ms to its first page here and 821 ms in the reading
+branch's run.
+
+| System | App | Opened | Window visible | First page | Peak private memory of the tree |
+| --- | --- | --- | --- | --- | --- |
+| Windows | LeanDoc 0.6.1 | small.docx | 56 ms (48 to 67) | 468 ms (447 to 487) | 87.5 MiB (87.3 to 90.1) |
+| Windows | LeanBook | nothing (empty window) | 47 ms (45 to 69) | 400 ms (390 to 429) | 82.4 MiB (82.0 to 85.0) |
+| Windows | LeanBook | small.epub | 57 ms (48 to 70) | 449 ms (440 to 458) | 85.6 MiB (85.2 to 121.7) |
+| Windows | LeanBook | thousand-pages.epub | 53 ms (45 to 63) | 428 ms (405 to 442) | 87.2 MiB (86.6 to 87.8) |
+| Windows | LeanBook | image-heavy.epub | 53 ms (45 to 56) | 514 ms (493 to 541) | 93.8 MiB (90.9 to 95.9) |
+| Linux | LeanDoc 0.6.1 | small.docx | 148 ms (146 to 154) | 546 ms (538 to 557) | 246.1 MiB (241.8 to 248.0) |
+| Linux | LeanBook | nothing (empty window) | 152 ms (144 to 153) | 874 ms (429 to 877) | 212.7 MiB (211.1 to 213.8) |
+| Linux | LeanBook | small.epub | 145 ms (144 to 147) | 933 ms (505 to 962) | 219.9 MiB (217.4 to 223.3) |
+| Linux | LeanBook | thousand-pages.epub | 149 ms (144 to 154) | 957 ms (540 to 963) | 225.7 MiB (223.2 to 227.2) |
+| Linux | LeanBook | image-heavy.epub | 147 ms (142 to 149) | 584 ms (572 to 1003) | 256.3 MiB (250.9 to 257.4) |
+
+Windows ZIP: 489,555 bytes, against LeanDoc 0.6.1's 1,194,992.
+
+Against LeanDoc with a small document, LeanBook with the small book:
+
+- Windows: first page 19 ms sooner and the tree 1.9 MiB lower at the
+  median. Miss: the window became visible 1 ms later (57 against 56 ms),
+  with overlapping ranges. One run of the small book peaked at 121.7 MiB;
+  the other four stayed between 85.2 and 86.6 MiB. I have not found why.
+- Linux: window visible 3 ms sooner and the tree 26.2 MiB lower. Miss: the
+  first page took 933 ms at the median against 546 ms. Three of five runs
+  were slow (933, 957, 962 ms); the other two (505, 536 ms) beat every
+  LeanDoc run. The cause is the request filter (see the reading branch).
+
+### Known gaps
+
+- The third-chapter launch is not explained. If it happens again with
+  `--trace-timing`, the chapter lines name what chose the chapter.
+- The rest of step 4: tabs, drag and drop, the remembered place and the
+  button that clears it, the paged view, text options and Find.
+- The slow Linux first pages (see the reading branch); a fix waits for an
+  answer.
