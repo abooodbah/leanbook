@@ -15,7 +15,7 @@ function unescape(text) {
 }
 
 test("queries fold exactly as the core folds them", () => {
-  const lines = readFileSync(new URL("../fixtures/find-cases.txt", import.meta.url), "utf8").split("\n");
+  const lines = readFileSync(new URL("../fixtures/find-cases.txt", import.meta.url), "utf8").split(/\r?\n/);
   let cases = 0;
   for (const line of lines) {
     if (!line || line.startsWith("#")) {

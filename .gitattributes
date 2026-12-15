@@ -1,0 +1,2 @@
+# The Find cases are read byte for byte by two tests.
+tests/fixtures/find-cases.txt text eol=lf

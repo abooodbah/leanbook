@@ -84,6 +84,17 @@ if (pane && pane.dataset.spine !== undefined) {
   result.page = pane.dataset.page === undefined ? -1 : Number(pane.dataset.page);
   result.pages = Number(pane.dataset.pages || 0);
   result.pageStep = Number(pane.dataset.pageStep || 0);
+  // The page's inside when the paged view last measured it, and the sheet's
+  // inside now, so a page measured at the wrong moment shows.
+  result.pageBox = pane.dataset.pageBox || "";
+  var sheetNow = document.getElementById("chapterSheet");
+  if (sheetNow) {
+    var sheetStyle = window.getComputedStyle(sheetNow);
+    result.sheetInside = Math.round(sheetNow.clientWidth - parseFloat(sheetStyle.paddingLeft) -
+      parseFloat(sheetStyle.paddingRight)) + "x" + Math.round(sheetNow.clientHeight -
+      parseFloat(sheetStyle.paddingTop) - parseFloat(sheetStyle.paddingBottom));
+  }
+  result.windowSize = window.innerWidth + "x" + window.innerHeight;
 }
 var firstChapter = document.querySelector("#findList .find-chapter-name");
 result.findFirstChapter = firstChapter ? firstChapter.textContent : "";
@@ -139,6 +150,7 @@ if (doc && doc.body) {
     var viewBox = scroller ? scroller.getBoundingClientRect() : frameBox;
     var left = frameBox.left + hit.left;
     var top = frameBox.top + hit.top;
+    result.findTop = Math.round(top - viewBox.top);
     result.findInView = hit.width > 0 && hit.left >= -1 && hit.top >= -1 &&
       hit.right <= frame.clientWidth + 1 && hit.bottom <= frame.clientHeight + 1 &&
       left >= viewBox.left - 1 && top >= viewBox.top - 1 &&

@@ -219,13 +219,27 @@
           }));
         });
       case "wheel":
+        // One movement of the wheel by N notches, as quick events.
         return afterTurn(function () {
-          elements.docScroller.dispatchEvent(new WheelEvent("wheel", {
-            deltaY: Number(value) * 100, bubbles: true, cancelable: true
-          }));
+          var notches = Math.min(Math.abs(Number(value)) || 1, 10);
+          for (var notch = 0; notch < notches; notch += 1) {
+            elements.docScroller.dispatchEvent(new WheelEvent("wheel", {
+              deltaY: Number(value) < 0 ? -100 : 100, bubbles: true, cancelable: true
+            }));
+          }
         }).then(function () {
           return pause(250);
         });
+      case "nudge":
+        // Moves the chapter's own view by a number of pages, as focus or a
+        // selection can, without a page turn.
+        releaseStart();
+        if (book && book.pageStep && frameDocument()) {
+          var nudged = Number(value) * book.pageStep;
+          frameDocument().defaultView.scrollTo(book.vertical ? 0 : (book.pageRtl ? -nudged : nudged),
+            book.vertical ? nudged : 0);
+        }
+        return pause(400);
       case "click":
         // The page buttons, or the margin of the page on one side.
         return afterTurn(function () {
@@ -567,6 +581,7 @@
     var extent = book.vertical ? html.scrollHeight : html.scrollWidth;
     book.pages = Math.max(1, Math.ceil((extent + PAGE_GAP - 2) / book.pageStep));
     elements.readerPane.dataset.columnsShown = String(box.columns);
+    elements.readerPane.dataset.pageBox = box.width + "x" + box.height;
     elements.readerPane.dataset.pageStep = String(book.pageStep);
     if (book.hold) {
       applyHold();

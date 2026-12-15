@@ -159,10 +159,16 @@ SCENARIOS = {
     "paged-keys": [launch(
         ["thousand-pages"],
         actions="view:paged;key:PageDown;key:Space;key:ArrowRight;key:PageUp;wheel:1;click:nextPage;"
-                "click:left;key:ArrowDown;key:Shift+Space;key:End;key:Home;key:ArrowLeft;wheel:-1",
-        # 1, 2, 3, 2, 3, 4, 3, 4, 3, last, 0, still 0 (Left on the first page
-        # of the first chapter), still 0.
-        require={"view": "paged", "chapter": 0, "page": 0}, lines=["0 open"], checks=[page_shown])],
+                "click:left;key:ArrowDown;key:Shift+Space;key:End;key:Home;key:ArrowLeft;wheel:-3;"
+                "key:PageDown;key:PageDown;wheel:3",
+        # 1, 2, 3, 2, 3, 4, 3, 4, 3, last, 0, still 0 (Left and the wheel on
+        # the first page of the first chapter), 1, 2, and 3: one movement of
+        # three notches turns one page.
+        require={"view": "paged", "chapter": 0, "page": 3}, lines=["0 open"], checks=[page_shown])],
+    # A view moved by something other than a page turn settles on a page.
+    "paged-snap": [launch(
+        ["thousand-pages"], actions="view:paged;nudge:2.4",
+        require={"page": 2}, lines=["0 open"], checks=[page_shown])],
     # Past either end of a chapter: the next chapter's first page, and back
     # to the last page of the one before.
     "paged-chapters": [launch(
@@ -180,9 +186,13 @@ SCENARIOS = {
         require={"page": 1}, lines=["0 open"], checks=[page_shown])],
     # Find: every chapter is searched, the results are named by chapter, and
     # the chosen one is selected and shown, in both views.
-    "find": [launch(
-        ["small"], actions="find:LANTERN;findResult:3",
-        require={"findShown": 1, "status": ""}, checks=[found_in_view("lantern")])],
+    "find": [
+        launch(["small"], actions="find:LANTERN;findResult:3",
+               require={"findShown": 1, "status": ""}, checks=[found_in_view("lantern")]),
+        # A result far down a long chapter is brought into view.
+        launch(["thousand-pages"], actions="find:harbour;findResult:30",
+               require={"findShown": 1, "view": "scroll"}, checks=[found_in_view("harbour")]),
+    ],
     "find-paged": [launch(
         ["thousand-pages"], actions="view:paged;find:harbour;findResult:40;findNext",
         require={"findShown": 1, "findResults": 500}, checks=[found_in_view("harbour"), page_shown])],

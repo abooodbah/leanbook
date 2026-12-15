@@ -277,7 +277,8 @@ by `;` (`chapter:N`, `next`, `scroll:F`, `tab:N`, `closeTab`,
 `textSize:V`, `lineSpacing:V`, `pageWidth:V`, `font:V`, `view:V`,
 `columns:V`, `nextPage`, `previousPage`, `page:N` or `page:end`, `key:K`
 for a key pressed in the chapter, `wheel:N` for a wheel movement of N
-notches, `click:nextPage`, `click:previousPage`, `click:left` or
+notches, `nudge:F` to move the chapter's view by F pages without a page
+turn, `click:nextPage`, `click:previousPage`, `click:left` or
 `click:right` for the page's margin, `find:Q`, `findResult:N`,
 `findNext`, `clearPlaces`, `wait:MS`, `mark`); the smoke check runs after
 the last one. With `--screenshot`, the screenshot is taken after the

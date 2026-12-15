@@ -88,6 +88,9 @@ void TestFolding() {
     std::string line;
     int cases = 0;
     while (std::getline(file, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
         if (line.empty() || line[0] == '#') {
             continue;
         }
