@@ -1040,6 +1040,17 @@
     book.pendingScroll = null;
     book.pendingPlace = "";
     book.pendingEnd = false;
+    // The frame is measured again a moment after the chapter loads. On the
+    // Windows runner a chapter opened from Find once kept the height of the
+    // chapter shown before it (cause not found), which left the result out
+    // of view; a held place or result is placed again with the new height.
+    [100, 300, 1000].forEach(function (delay) {
+      window.setTimeout(function () {
+        if (frameDocument() === doc) {
+          sizeFrame();
+        }
+      }, delay);
+    });
     if (book.pendingFind) {
       var hit = book.pendingFind;
       book.pendingFind = null;

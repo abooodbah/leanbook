@@ -189,6 +189,10 @@ SCENARIOS = {
     "find": [
         launch(["small"], actions="find:LANTERN;findResult:3",
                require={"findShown": 1, "status": ""}, checks=[found_in_view("lantern")]),
+        # Again from the cover, which once left the next chapter's frame at
+        # the cover's height on the Windows runner.
+        launch(["small"], actions="find:LANTERN;findResult:5",
+               require={"findShown": 1, "status": ""}, checks=[found_in_view("lantern")]),
         # A result far down a long chapter is brought into view.
         launch(["thousand-pages"], actions="find:harbour;findResult:30",
                require={"findShown": 1, "view": "scroll"}, checks=[found_in_view("harbour")]),
