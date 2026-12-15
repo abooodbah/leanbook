@@ -26,9 +26,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run_book import MAKE_BOOKS, SMOKE_LINE, read_probe  # noqa: E402
 
 
-def launch(books, actions="", drop="", require=None, lines=None, checks=None):
+def launch(books, actions="", drop="", require=None, lines=None, checks=None, env=None):
     return {"books": books, "actions": actions, "drop": drop, "require": require or {},
-            "lines": lines, "checks": checks or []}
+            "lines": lines, "checks": checks or [], "env": env or {}}
 
 
 def same_place_as(index):
@@ -104,6 +104,27 @@ def found_in_view(word):
             problems.append(f"chapter {probe.get('chapter')}, result in {probe.get('findSpine')}")
         return "; ".join(problems) or None
     return check
+
+
+def says(field, *parts):
+    """A text field of the probe contains every part."""
+    def check(probe, results):
+        text = str(probe.get(field, ""))
+        missing = [part for part in parts if part not in text]
+        return None if not missing else f"{field} is {text!r}, without {missing!r}"
+    return check
+
+
+def well_named(probe, results):
+    """Every control has a name, and no string is in another language."""
+    problems = []
+    if probe.get("controls", 0) < 10:
+        problems.append(f"only {probe.get('controls')} controls found")
+    if probe.get("unnamed") != 0:
+        problems.append(f"unnamed controls: {probe.get('unnamedList')}")
+    if probe.get("untranslated") != 0:
+        problems.append(f"strings in another language: {probe.get('untranslatedList')}")
+    return "; ".join(problems) or None
 
 
 SCENARIOS = {
@@ -206,6 +227,46 @@ SCENARIOS = {
     "find-none": [launch(
         ["thousand-pages"], actions="find:no such words here", require={"findResults": 0, "findChapters": 0},
         lines=["0 open"])],
+    # Languages: the whole interface in Simplified Chinese and in Japanese,
+    # and a change of language in Settings with a book open, which stays
+    # open at its chapter.
+    "language-zh": [launch(
+        ["small"], env={"LEANBOOK_TEST_LANGUAGE": "zh-CN"}, actions="find:lantern;openSettings",
+        # The cover has no title in the contents, so the frame is named by
+        # its number, in Chinese; the contents keep the book's language.
+        require={"lang": "zh-CN", "tabs": 1, "frameName": "第 1 节", "contentsLang": "en"},
+        checks=[well_named, says("findSummary", "个结果", "个章节"), says("position", "第 1 节")])],
+    "language-ja": [launch(
+        ["small"], env={"LEANBOOK_TEST_LANGUAGE": "ja"}, actions="view:paged;find:lantern;openSettings",
+        require={"lang": "ja", "tabs": 1},
+        checks=[well_named, says("findSummary", "件", "章で"), says("position", "ページ")])],
+    "language-switch": [launch(
+        ["small"], actions="chapter:1;find:lantern;openSettings;language:ja",
+        require={"lang": "ja", "tabs": 1, "chapter": 1},
+        lines=["0 open", "1 contents"], checks=[well_named, says("findSummary", "件"), says("position", "セクション 2")])],
+    # Keyboard only: F6 and Shift+F6 move between the toolbar, the tabs, the
+    # contents and the book; the arrows move through the contents.
+    "keyboard": [launch(
+        ["small", "epub2-ncx"],
+        actions="press:F6;noteFocus;press:F6;noteFocus;press:F6;noteFocus;press:ArrowDown;noteFocus;"
+                "press:F6;noteFocus;press:Shift+F6;noteFocus;press:Shift+F6;press:Shift+F6;press:Shift+F6;noteFocus",
+        require={"tabs": 2, "focusPath": "themeButton>div:Letters from the Orchard>a:Letter 1>a:Letter 2>"
+                                         "docScroller>a:Letter 2>docScroller"},
+        lines=["0 open", "0 open"])],
+    # A page turn is announced to screen readers.
+    "announce": [launch(
+        ["thousand-pages"], actions="view:paged;key:PageDown",
+        require={"page": 1, "frameName": "Chapter 1"}, checks=[says("announced", "Page 2 of ")])],
+    # Every control has a name, with two tabs, the paged view, results of
+    # Find and the settings open.
+    "names": [launch(
+        ["small", "epub2-ncx"], actions="view:paged;find:letter;openSettings",
+        require={"tabs": 2}, checks=[well_named])],
+    # Windows high contrast, emulated on the runner: the page sees forced
+    # colours, and the current chapter is underlined. Windows only.
+    "high-contrast": [launch(
+        ["small"], env={"LEANBOOK_TEST_FORCED_COLORS": "1"}, actions="chapter:1",
+        require={"forcedColors": 1, "contrastStyled": 1}, checks=[well_named])],
     "drop-not-book": [launch(
         ["small"], actions="wait:800", drop="notes.txt",
         require={"tabs": 1, "status": "LeanBook opens .epub files."}, lines=["0 open"])],
@@ -257,6 +318,9 @@ def main() -> int:
             env["LEANBOOK_TEST_ACTIONS"] = step["actions"]
         if step["drop"]:
             env["LEANBOOK_TEST_DROP"] = str(book_path(work, step["drop"]))
+        for name in ("LEANBOOK_TEST_LANGUAGE", "LEANBOOK_TEST_FORCED_COLORS"):
+            env.pop(name, None)
+        env.update(step["env"])
         run = subprocess.run(list(args.wrapper) + [args.exe, "--smoke-test", *books], env=env,
                              capture_output=True, timeout=args.timeout)
         stdout = run.stdout.decode("utf-8", "replace")

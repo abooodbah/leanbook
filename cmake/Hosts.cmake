@@ -100,7 +100,9 @@ if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
   # (tests/hosts/run_scenario.py).
   set(LEANBOOK_SCENARIOS tabs same-book place clear-places text-options drop drop-not-book
     paged paged-keys paged-snap paged-chapters paged-columns paged-vertical paged-rtl find find-paged
-    find-none)
+    find-none language-zh language-ja language-switch keyboard announce names)
+  # Windows high contrast is emulated through WebView2; WebKitGTK has none.
+  set(LEANBOOK_WINDOWS_SCENARIOS ${LEANBOOK_SCENARIOS} high-contrast)
 endif()
 
 if(WIN32)
@@ -174,7 +176,7 @@ if(WIN32)
         TIMEOUT 120
         ENVIRONMENT "LEANBOOK_ASSETS_DIR=${LEANBOOK_RUNTIME_ASSETS};LEANBOOK_TEST_TMP=${CMAKE_BINARY_DIR}")
     endforeach()
-    foreach(scenario IN LISTS LEANBOOK_SCENARIOS)
+    foreach(scenario IN LISTS LEANBOOK_WINDOWS_SCENARIOS)
       add_test(NAME leanbook-windows-scenario-${scenario}
         COMMAND Python3::Interpreter "${LEANBOOK_ROOT}/tests/hosts/run_scenario.py"
                 --exe "$<TARGET_FILE:LeanBook>" --scenario ${scenario})

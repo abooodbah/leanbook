@@ -38,13 +38,16 @@ test("every listed shortcut has words, a group, a key test and an action", () =>
   assert.equal(new Set(keys).size, keys.length, "no key is listed twice");
 });
 
-test("every key a string names is a listed shortcut", () => {
+test("every key a string names is a listed shortcut, in every language", () => {
   const listed = new Set(shortcutTable().map((entry) => entry.keys));
   const named = [];
-  for (const [key, value] of Object.entries(Text.tables.en)) {
-    for (const match of value.matchAll(/\(([^()]*(?:Ctrl|Shift|Alt|Esc|F\d)[^()]*)\)/g)) {
-      for (const part of match[1].split(/,\s*/)) {
-        named.push([key, part]);
+  for (const language of Text.languages) {
+    for (const [key, value] of Object.entries(Text.tables[language])) {
+      // Chinese and Japanese strings put keys in full-width brackets.
+      for (const match of value.matchAll(/[(\uff08]([^()\uff08\uff09]*(?:Ctrl|Shift|Alt|Esc|F\d)[^()\uff08\uff09]*)[)\uff09]/g)) {
+        for (const part of match[1].split(/,\s*/)) {
+          named.push([`${language} ${key}`, part]);
+        }
       }
     }
   }

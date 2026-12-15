@@ -4,6 +4,7 @@
 
 #include "core/HostJson.h"
 #include "core/HostRules.h"
+#include "core/HostText.h"
 #include "core/Json.h"
 #include "core/Links.h"
 #include "core/ReaderSettings.h"
@@ -357,7 +358,30 @@ void TestWebViewStart() {
 
 }  // namespace
 
+// The hosts' own strings come from the reader's string table in every
+// language (core/HostText.h, scripts/host-text.mjs).
+void TestHostText() {
+    namespace ht = leanbook::host_text;
+    Check(ht::Text("en", "host.openTitle") == "Open a book" &&
+              ht::Text("zh-CN", "host.openTitle") == "\346\211\223\345\274\200\345\233\276\344\271\246" &&
+              ht::Text("ja", "host.openTitle") == "\346\234\254\343\202\222\351\226\213\343\201\217",
+          "the Open dialog's title is in each language");
+    Check(ht::Text("fr", "host.notBook") == "LeanBook opens .epub files." &&
+              ht::Text("ja", "host.none") == "host.none",
+          "another language gives English, and an unknown key gives the key");
+    const char* keys[] = {"host.openTitle", "host.epubFilter", "host.notBook", "host.guardTitle",
+                          "host.guardDetail", "host.webviewMissing"};
+    bool all = true;
+    for (const char* key : keys) {
+        for (const char* language : {"zh-CN", "ja"}) {
+            all = all && ht::Text(language, key) != ht::Text("en", key) && ht::Text(language, key) != key;
+        }
+    }
+    Check(all, "every host string is translated");
+}
+
 int main() {
+    TestHostText();
     TestJson();
     TestHostRules();
     TestHooks();
