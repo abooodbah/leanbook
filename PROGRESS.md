@@ -29,47 +29,56 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
   CI is green on Windows and Linux, with screenshots of three generated
   books on both. Accepted after review.
 
+- Step 4a, reader features (`book/features`): a new book starts at its
+  first linear chapter and each chapter change carries its cause; tabs, drag
+  and drop, the remembered place (kept per book key, held through text,
+  width and view changes), text size, line spacing, page width, font, the
+  five themes and a Settings button that clears the places.
+- The Linux request guard (option A): a web process extension loaded from
+  `../lib/leanbook/web-process-extension` beside the program, fixed at build
+  time. It passed the timing gate (0 of 20 runs slow) and replaced the
+  content filter; a test fails when it is missing or does not load.
+- Step 4b, paged view and Find (`book/paged-find`): one or two columns,
+  pages by key, wheel, buttons and margin clicks across chapters, right to
+  left and vertical books; Find across the whole book in the core, results
+  under each chapter's name, the match selected and held in view.
+- Step 5, languages and accessibility (`book/languages`): Simplified
+  Chinese and Japanese for every string, the hosts' own strings from the
+  same table, a language change in place, F6 regions, one Tab stop for the
+  contents and the results, names on every control, page turns announced,
+  and Windows high contrast (tested by emulation in CI).
+
 ## In progress
 
-- Step 4, reader features (`book/features`). Done so far: a newly opened
-  book starts at its first linear chapter, and nothing else picks a
-  chapter while it opens. Each chapter change carries its cause (open,
-  next, previous, contents, link, back), which a test run or
-  `--trace-timing` prints as `LEANBOOK_CHAPTER`. Every book test checks
-  it, a generated book with a non-linear cover checks the first linear
-  chapter, and a test opens the vertical book three times on new profiles.
-- Not yet: drag and drop, tabs, the remembered place, paged view, text
-  options and find; the file type registration that lets a file manager
-  start LeanBook with a book (step 6).
+- Step 6, packaging (`book/packaging`): the Windows ZIP with the installer
+  scripts, the Store MSIX made and installed with a test certificate, the
+  .deb and the AppImage, checksums, and a release job that only runs for a
+  pushed version tag, attests the files and makes a draft. CI is green with
+  all of them built and tested. Being added: the .deb and the AppImage in
+  clean Ubuntu, Fedora and Arch Linux containers, as LeanDoc tests them.
 
 ## Waiting
 
-- An answer on the Linux start-up fix (below) before step 4 goes on.
+- Nothing.
 
 ## Open questions
 
-- On a real PC the vertical test book once opened at its third chapter,
-  on a first launch with a new profile, and could not be reproduced. No
-  code path picks a chapter by itself: only opening a book, Next,
-  Previous, the contents, a link and Back do, and only opening runs
-  without input. The chapter lines now say which one did it.
-- On the Linux runner, some LeanBook runs reach the first page about 0.4 s
-  later than the others. Two measurement-only CI runs on a scratch branch
-  found the cause: the request filter. Without it, 0 of 40 runs were slow;
-  with it, 9 of 20 and 4 of 20. The closed proxy makes no difference (9 of
-  20 slow without it). Adding the filter before the web view exists (4 of
-  20) or loading it compiled from its store (3 of 20) does not help. A fix
-  is proposed and waits for an answer.
-- On the Windows runner, something moved a new vertical chapter back to the
-  far left after the reader had placed it at its start. The reader now
-  holds a new chapter at its start (below), but the cause was not found.
+- The AppImage runtime (type2-runtime) links libfuse statically, which is
+  LGPL-2.1. LeanDoc ships the same runtime. It is listed in
+  `THIRD_PARTY_NOTICES.md`; whether that is acceptable is the owner's call.
+- On the Windows runner, the chapter frame in the Find test was once 547 px
+  tall when the chapter was 2,545 px. The reader now measures the frame
+  again 100, 300 and 1,000 ms after a chapter loads. The cause was not
+  found.
+- The vertical test book opened at its third chapter once on a real PC.
+  The chapter lines now name the cause of every chapter change; no code
+  path picks a chapter by itself.
 
 ## Remaining
 
-- Step 4, reader features.
-- Step 5, languages and accessibility.
-- Step 6, packaging.
-- Step 7, docs.
+- Step 7, docs: README, changelog, draft release notes for 0.1.0 and a
+  draft site in `site/` that nothing deploys.
+- The final report.
 
 ## Decisions made
 
@@ -77,12 +86,13 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
 - Chapters are shown in sandboxed frames where no book script runs, from
   one app origin; every other request is refused by the host
   (`docs/SPEC.md` 3 and 4).
-- Linux blocks every non-app request with a WebKit content filter and a
-  closed proxy; Windows answers every request itself.
+- Linux blocks every non-app request with the request guard and a closed
+  proxy (a WebKit content filter until step 4); Windows answers every
+  request itself.
 - The place in a book is keyed by the package identifier and package
   document, not the file path, so it follows a moved file (`docs/SPEC.md` 7).
-- The interface is English only until step 5; its strings live in one table
-  (`assets/text.js`).
+- Every interface string lives in one table (`assets/text.js`) in English,
+  Simplified Chinese and Japanese; the hosts' strings are generated from it.
 - Ctrl+O is not listed as a shortcut until books open (step 3), so the
   settings panel lists no key that does nothing.
 - The core reads a book from its file in place through a byte source, so a
@@ -112,3 +122,18 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
   redistributable.
 - The Linux CI job installs `fonts-noto-cjk` for the screenshots and tests.
   LeanBook ships no Chinese or Japanese font and uses the system's.
+- Linux stops every request a book makes with a web process extension
+  loaded from a path fixed at build time, not with a content filter. It
+  fails closed: without it LeanBook shows no book.
+- A vertical chapter's scroller runs right to left, so the start of the
+  chapter is scroll offset 0 on both engines.
+- Paged view uses CSS columns on the chapter's own document and scrolls
+  that document a page at a time. Vertical text pages downwards in one
+  column.
+- Find runs in the core over every chapter as the reader would see it; the
+  reader finds match number N again with the same rules, and both sides
+  pass the cases in `tests/fixtures/find-cases.txt`.
+- The packages are made and tested on every push; only a pushed version
+  tag makes a release, and only as a draft. Nothing deploys a site.
+- The AppImage carries LeanBook only and uses the system's GTK 4 and
+  WebKitGTK 6.0, as LeanDoc's does; it needs glibc 2.38 or newer.
