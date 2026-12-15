@@ -53,6 +53,13 @@ if (scroller) {
   var vertical = (document.getElementById("readerPane") || root).hasAttribute("data-vertical");
   var maxLeft = scroller.scrollWidth - scroller.clientWidth;
   result.atStart = (vertical ? scroller.scrollLeft >= maxLeft - 2 : scroller.scrollTop <= 2) ? 1 : 0;
+  // How far the view is from the start, and the sizes behind it, so a
+  // failure says why.
+  result.startGap = Math.round(vertical ? maxLeft - scroller.scrollLeft : scroller.scrollTop);
+  result.viewWidth = scroller.clientWidth;
+  result.pageWidth = scroller.scrollWidth;
+  result.frameWidth = frame ? frame.offsetWidth : 0;
+  result.chapterWidth = doc && doc.documentElement ? doc.documentElement.scrollWidth : 0;
 }
 if (doc && doc.body) {
   result.frameText = doc.body.textContent.trim().length;
