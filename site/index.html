@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <title>LeanBook: a small EPUB reader for Windows and Linux</title>
+  <meta name="description" content="LeanBook is a small, read-only EPUB reader for Windows and Linux. Nothing in a book runs, nothing it points to is fetched, and the place in each book stays on your computer.">
+  <link rel="icon" href="assets/leanbook-icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to the page</a>
+
+  <header class="site-header">
+    <div class="container header-row">
+      <a class="brand" href="#top" aria-label="LeanBook, top of the page">
+        <img src="assets/leanbook-icon.svg" width="36" height="36" alt="">
+        <span>LeanBook</span>
+      </a>
+      <nav class="primary-nav" aria-label="Sections">
+        <a href="#reading">Reading</a>
+        <a href="#safety">Safety</a>
+        <a href="#install">Install</a>
+        <a href="#footprint">Footprint</a>
+        <a href="#privacy-policy">Privacy</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="container">
+        <p class="draft-notice">
+          This is a draft of LeanBook's page. LeanBook 0.1.0 has not been
+          released, and this page is not published.
+        </p>
+      </div>
+      <div class="container hero-grid">
+        <div>
+          <h1>A small EPUB reader for Windows and Linux</h1>
+          <p class="lead">
+            LeanBook opens an EPUB book, shows one chapter at a time and
+            remembers where you stopped. Nothing in a book runs, and
+            nothing a book points to is fetched.
+          </p>
+          <p>
+            It reads EPUB 2 and EPUB 3 books without DRM, from left to
+            right, from right to left, and in vertical Japanese text. It
+            has no library, no account and no update check.
+          </p>
+          <p class="release-meta">LeanBook v0.1.0 · not released yet · MIT licence</p>
+        </div>
+        <figure>
+          <img src="assets/leanbook-paged-windows.png" width="1028" height="749"
+               alt="LeanBook on Windows in the paged view with two columns, showing page 2 of 33 of a generated book, A Thousand Quiet Pages by Ilse Marrow, with the contents at the side.">
+          <figcaption>The paged view on Windows. A capture from CI of a generated book; the title and author are invented.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="reading" aria-labelledby="reading-heading">
+      <div class="container">
+        <h2 id="reading-heading">Reading</h2>
+        <ul class="feature-grid">
+          <li>
+            <h3>Books as tabs</h3>
+            <p>Open a book from the file manager, the Open button, by dropping it on the window, or from the command line. Several books open as tabs.</p>
+          </li>
+          <li>
+            <h3>Scroll or turn pages</h3>
+            <p>The view scrolls by default. The paged view shows one or two columns. Pages and chapters turn by key, wheel and click.</p>
+          </li>
+          <li>
+            <h3>Your place, kept</h3>
+            <p>The place in each book is kept for the book, not the file, so it follows a moved or renamed book. A change of text size or window width keeps it.</p>
+          </li>
+          <li>
+            <h3>Text your way</h3>
+            <p>Text size, line spacing, page width, and the book's fonts or the reader's. Five themes: System, Light, Dark, Dim and Dusk.</p>
+          </li>
+          <li>
+            <h3>Find in the book</h3>
+            <p>Find searches the whole book and lists each result under its chapter's name.</p>
+          </li>
+          <li>
+            <h3>Three languages</h3>
+            <p>The interface is in English, Simplified Chinese and Japanese. Every control works from the keyboard and has a name for screen readers.</p>
+          </li>
+        </ul>
+        <div class="two-up">
+          <figure>
+            <img src="assets/leanbook-find-windows-dark.png" width="1028" height="749"
+                 alt="LeanBook on Windows in the dark theme, with 36 results for lantern in 4 chapters listed at the side and the chosen result marked in the chapter of a generated book, The Lantern Keeper by Mara Quill.">
+            <figcaption>Find on Windows, in the dark theme. A generated book with an invented title.</figcaption>
+          </figure>
+          <figure>
+            <img src="assets/leanbook-arabic-linux.png" width="1120" height="820"
+                 alt="LeanBook on Linux showing the first chapter of a generated Arabic book laid out from right to left, with the chapter titles in the contents.">
+            <figcaption>A right-to-left book on Linux. A generated book with an invented title.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="safety" aria-labelledby="safety-heading">
+      <div class="container">
+        <h2 id="safety-heading">Safety</h2>
+        <ul class="plain-list">
+          <li>Every book is treated as untrusted. A chapter is shown in a sandboxed frame, apart from LeanBook's own controls. Scripts, event handlers, forms, plug-ins and embedded frames are removed.</li>
+          <li>Nothing a book points to is fetched. LeanBook answers each request a page makes itself and refuses the rest. CI opens a hostile test book on Windows and Linux with a listener that must receive nothing.</li>
+          <li>A web link opens in your browser only when you click it.</li>
+          <li>A book is opened read-only. It is never changed or unpacked to disk, and a ZIP bomb fails quickly with a message.</li>
+          <li>A book with DRM gets a message that LeanBook cannot open it. LeanBook does not try to remove DRM.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="install" aria-labelledby="install-heading">
+      <div class="container">
+        <h2 id="install-heading">Install</h2>
+        <p>There is no release yet. CI builds and tests these files on every change; each has a <code>.sha256</code> file beside it.</p>
+        <div class="two-up">
+          <div>
+            <h3>Windows</h3>
+            <p><code>LeanBook-v0.1.0-windows-x64.zip</code> runs from the folder you extract it to, with the Microsoft Edge WebView2 Runtime. To install it for the current user and offer it for <code>.epub</code> files:</p>
+            <pre><code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\install.ps1</code></pre>
+            <p class="note">The Windows programs are not signed.</p>
+          </div>
+          <div>
+            <h3>Linux</h3>
+            <p><code>LeanBook-v0.1.0-linux-x86_64.deb</code> for Ubuntu 24.04 and other Debian based systems:</p>
+            <pre><code>sudo apt install ./LeanBook-v0.1.0-linux-x86_64.deb</code></pre>
+            <p><code>LeanBook-v0.1.0-linux-x86_64.AppImage</code> uses the system's GTK 4 and WebKitGTK 6.0 and needs glibc 2.38 or newer. CI runs it in clean Ubuntu 24.04, Fedora 45 and Arch Linux containers.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="footprint" aria-labelledby="footprint-heading">
+      <div class="container">
+        <h2 id="footprint-heading">Footprint</h2>
+        <p>Measured by CI in run 49643386663 on GitHub's Windows Server 2025 and Ubuntu 24.04 runners: five runs of each book after a warm-up run, as the median and the range. Memory is the peak private memory of the whole process tree.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th scope="col">System</th><th scope="col">Book</th><th scope="col">Window visible</th><th scope="col">First page</th><th scope="col">Memory</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Windows</td><td>small</td><td>71 ms (70 to 79 ms)</td><td>569 ms (556 to 599 ms)</td><td>86.6 MiB (85.8 to 91.6 MiB)</td></tr>
+              <tr><td>Windows</td><td>1,000 pages</td><td>69 ms (59 to 75 ms)</td><td>579 ms (568 to 610 ms)</td><td>90.8 MiB (89.1 to 91.6 MiB)</td></tr>
+              <tr><td>Linux</td><td>small</td><td>133 ms (130 to 147 ms)</td><td>519 ms (499 to 560 ms)</td><td>229.3 MiB (226.2 to 233.6 MiB)</td></tr>
+              <tr><td>Linux</td><td>1,000 pages</td><td>150 ms (144 to 152 ms)</td><td>592 ms (582 to 609 ms)</td><td>233.4 MiB (231.6 to 236.1 MiB)</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note">The Windows ZIP was 865,322 bytes, the .deb 476,840 bytes and the AppImage 1,419,768 bytes in that run.</p>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="privacy-policy" aria-labelledby="privacy-policy-heading">
+      <div class="container">
+        <h2 id="privacy-policy-heading">Privacy policy</h2>
+        <p>This program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it.</p>
+        <p>LeanBook's own code makes no network requests and fetches nothing a book points to. The reading positions stay on your computer, with no text from the books, and Settings can forget them all. The page is drawn by the system's web runtime (the Microsoft Edge WebView2 Runtime on Windows, WebKitGTK on Linux), which may contact its vendor on its own.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>LeanBook is MIT licensed and is one of the <a href="https://abooodbah.github.io/">Lean apps</a>. Source: <a href="https://github.com/abooodbah/leanbook">github.com/abooodbah/leanbook</a>.</p>
+    </div>
+  </footer>
+</body>
+</html>

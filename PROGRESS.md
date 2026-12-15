@@ -48,14 +48,19 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
   contents and the results, names on every control, page turns announced,
   and Windows high contrast (tested by emulation in CI).
 
-## In progress
-
 - Step 6, packaging (`book/packaging`): the Windows ZIP with the installer
   scripts, the Store MSIX made and installed with a test certificate, the
   .deb and the AppImage, checksums, and a release job that only runs for a
-  pushed version tag, attests the files and makes a draft. CI is green with
-  all of them built and tested. Being added: the .deb and the AppImage in
-  clean Ubuntu, Fedora and Arch Linux containers, as LeanDoc tests them.
+  pushed version tag, attests the files and makes a draft. The .deb is
+  installed in a clean Ubuntu 24.04 container and the AppImage runs in
+  clean Ubuntu 24.04, Fedora 45 and Arch Linux containers.
+
+## In progress
+
+- Step 7, docs (`book/docs`): the README, `CHANGELOG.md`, draft release
+  notes in `docs/releases/v0.1.0.md`, a draft site in `site/` that nothing
+  publishes, and `docs/measurements.json`, written by
+  `scripts/docs-measurements.mjs` from CI run 49643386663.
 
 ## Waiting
 
@@ -76,8 +81,6 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
 
 ## Remaining
 
-- Step 7, docs: README, changelog, draft release notes for 0.1.0 and a
-  draft site in `site/` that nothing deploys.
 - The final report.
 
 ## Decisions made
@@ -137,3 +140,6 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
   tag makes a release, and only as a draft. Nothing deploys a site.
 - The AppImage carries LeanBook only and uses the system's GTK 4 and
   WebKitGTK 6.0, as LeanDoc's does; it needs glibc 2.38 or newer.
+- The README and the site give LeanBook's own measurements only, from
+  `docs/measurements.json`; the README ships in every package, and no
+  shipped file names the app LeanBook was copied from.

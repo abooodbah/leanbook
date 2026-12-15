@@ -415,3 +415,19 @@ The file names carry the version from `package.json`, and each has a
   GitHub Release with `docs/releases/vX.md` as its text. A person
   publishes it. Nothing is deployed or published on a merge.
 
+## 13. Docs
+
+- The README, `CHANGELOG.md`, the release notes in `docs/releases/` and
+  the draft site in `site/` state only what was measured or tested. Every
+  measured number they give is in `docs/measurements.json`, which
+  `scripts/docs-measurements.mjs` writes from the files one CI run
+  uploaded; the file names that run and the commit it measured.
+- They name LeanBook's own results only, because the README ships in every
+  package and no shipped file names the app LeanBook was copied from. The
+  comparison is in the pull request text.
+- The release notes for a version are the text of its draft release
+  (section 12). The README's key table is the reader's shortcut table.
+- The site is a draft. It loads nothing from another host and runs no
+  script, it asks search engines to leave it out, and nothing in the
+  repository publishes it. Its pictures are CI captures of generated books.
+- `tests/policy/check-docs.mjs` checks all of this on every build.

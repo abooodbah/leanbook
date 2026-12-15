@@ -7,8 +7,8 @@ below. Their licences apply to those components only.
 | --- | --- | --- | --- | --- |
 | miniz | 3.1.2 | MIT | compiled into the core of every build | https://github.com/richgel999/miniz |
 | pugixml | 1.16 | MIT | compiled into the core of every build | https://github.com/zeux/pugixml |
-| IBM Plex Sans | @fontsource/ibm-plex-sans 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-sans-latin-{400,500,600}-normal.woff2` | https://github.com/IBM/plex |
-| IBM Plex Serif | @fontsource/ibm-plex-serif 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-serif-latin-600-normal.woff2` | https://github.com/IBM/plex |
+| IBM Plex Sans | @fontsource/ibm-plex-sans 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-sans-latin-{400,500,600}-normal.woff2`; the 400 and 600 files also in `site/assets/fonts/` | https://github.com/IBM/plex |
+| IBM Plex Serif | @fontsource/ibm-plex-serif 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-serif-latin-600-normal.woff2`, also in `site/assets/fonts/` | https://github.com/IBM/plex |
 | IBM Plex Mono | @fontsource/ibm-plex-mono 5.3.0 | OFL-1.1 | `assets/fonts/ibm-plex-mono-latin-400-normal.woff2` | https://github.com/IBM/plex |
 | Microsoft WebView2 SDK and Loader | 1.0.4078.44 | BSD-3-Clause style (Microsoft) | `WebView2Loader.dll` in the Windows ZIP only | https://www.nuget.org/packages/Microsoft.Web.WebView2 |
 | AppImage type 2 runtime | 20251108 | MIT; statically links musl libc (MIT), libfuse (LGPL-2.1), squashfuse (BSD-2-Clause), zstd (BSD-3-Clause) and zlib (zlib) | the start of the Linux AppImage only | https://github.com/AppImage/type2-runtime |

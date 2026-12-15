@@ -59,6 +59,9 @@ that compare the two apps.
 | `tests/hosts/Test-DebLifecycle.sh`, `tests/hosts/Test-AppImageLifecycle.sh` | LeanDoc's files of the same names | Open a generated book instead of a document; the .deb test also checks the request guard. |
 | `store/msix/*` | LeanDoc `store/msix/*` | `.epub` only; the install test takes the book's title; the logos drawn again from LeanBook's mark. |
 | `.github/workflows/store-msix.yml` | LeanDoc `.github/workflows/store-msix.yml` | Runs for a version tag or by hand only, and makes its own sample book. |
+| `site/styles.css` | LeanDoc `site/styles.css` | The colour tokens, fonts and spacing only; the page and its layout are LeanBook's. |
+| `tests/policy/check-docs.mjs` | LeanDoc `site/validate.mjs` | Covers the README, changelog and release notes too; checks every measured number against `docs/measurements.json` and the README's keys against the reader. |
+| `CHANGELOG.md`, `docs/releases/v0.1.0.md` | LeanDoc's files of the same kind | The headings and the release file table; the text is LeanBook's. |
 
 ## Written for LeanBook
 
@@ -76,7 +79,8 @@ probe), the book view in `assets/reader.*`, `tests/core/ServeTests.cpp`,
 `scripts/host-text.mjs`, `src/core/HostText.h` and the Chinese and Japanese
 strings; in step 6 `tests/hosts/Test-LinuxPackages.sh`,
 `tests/hosts/Test-WindowsPackage.ps1` (its checks follow LeanDoc's
-Windows lifecycle test) and `tests/policy/check-release.mjs`.
+Windows lifecycle test) and `tests/policy/check-release.mjs`; in step 7 the README, `site/index.html`,
+`site/README.md` and `scripts/docs-measurements.mjs`.
 
 ## Not copied
 

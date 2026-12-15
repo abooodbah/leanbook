@@ -12,7 +12,8 @@ From the extracted release ZIP, this reads the files and changes nothing:
 ## Install
 
 From the extracted `LeanBook-vX-windows-x64` folder, or from the repository
-root after `scripts\build.ps1`:
+root after a build and `cmake --install build --config Release --prefix dist`
+(the commands are in the main README):
 
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\install.ps1
 
