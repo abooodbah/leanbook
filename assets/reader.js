@@ -777,7 +777,7 @@
     }
     var target = findFragment(doc, book.pendingFragment);
     book.pendingFragment = "";
-    book.hold = null;
+    setHold(null);
     var place = parsePlace(book.pendingPlace);
     if (target) {
       scrollToElement(target);
@@ -786,10 +786,10 @@
       elements.docScroller.scrollLeft = book.pendingScroll.left;
     } else if (place && place.spine === book.spineIndex) {
       // A remembered place, held while fonts and pictures arrive.
-      book.hold = book.pendingPlace;
+      setHold(book.pendingPlace);
       applyHold();
     } else {
-      book.hold = "start";
+      setHold("start");
       scrollToStart();
     }
     book.pendingScroll = null;
@@ -820,10 +820,19 @@
     }
   }
 
+  // The hold is shown on the reader for the smoke probe, so a test that
+  // finds the view moved can tell whether the hold had ended.
+  function setHold(hold) {
+    if (book) {
+      book.hold = hold;
+      elements.readerPane.dataset.hold = hold || "";
+    }
+  }
+
   // Holds the view where it is now, before a change of layout.
   function holdPlace() {
     if (book && !book.hold && frameDocument()) {
-      book.hold = book.place || currentPlace() || null;
+      setHold(book.place || currentPlace() || null);
     }
   }
 
@@ -836,8 +845,8 @@
   }
 
   function releaseStart() {
-    if (book) {
-      book.hold = null;
+    if (book && book.hold) {
+      setHold(null);
     }
   }
 
@@ -854,6 +863,18 @@
   ["wheel", "keydown", "pointerdown", "touchstart"].forEach(function (type) {
     elements.docScroller.addEventListener(type, releaseStart, { capture: true, passive: true });
   });
+
+  // The reading area can change size while the window does not: a scroll
+  // bar comes or goes, or the contents are shown or hidden. That keeps the
+  // place as a resized window does. Without it a vertical chapter placed at
+  // its start was once found at its far left on the Windows runner, on a
+  // first launch.
+  if (window.ResizeObserver) {
+    new window.ResizeObserver(function () {
+      holdPlace();
+      sizeFrame();
+    }).observe(elements.docScroller);
+  }
 
   // Chapters
 
@@ -1217,7 +1238,7 @@
       book.resizeObserver = null;
     }
     book.loadedUrl = "";
-    book.hold = null;
+    setHold(null);
   }
 
   function showBookChrome() {

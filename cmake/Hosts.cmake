@@ -94,8 +94,8 @@ if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
     "fixed-layout|--book|fixed-layout|--require|media=1"
     # A cover outside the reading order: the book starts at the first linear chapter.
     "cover-first|--book|cover-first|--first-chapter|1|--require|contents=3"
-    # Three first launches, each on a new profile, must all start at chapter 1.
-    "fresh-profile|--book|japanese-vertical|--fresh-profile|--launches|3|--require|atStart=1")
+    # Six first launches, each on a new profile, must all start at chapter 1.
+    "fresh-profile|--book|japanese-vertical|--fresh-profile|--launches|6|--require|atStart=1")
   # Reader features in the real window: tabs, places, text options, drops
   # (tests/hosts/run_scenario.py).
   set(LEANBOOK_SCENARIOS tabs same-book place clear-places text-options drop drop-not-book)

@@ -66,6 +66,8 @@ var pane = document.getElementById("readerPane");
 if (pane && pane.dataset.spine !== undefined) {
   result.chapter = Number(pane.dataset.spine);
   result.place = pane.dataset.place || "";
+  // "start", a place, or "" once the reader has moved the view.
+  result.hold = pane.dataset.hold || "";
 }
 var sheet = document.getElementById("chapterSheet");
 result.sheetWidth = sheet ? Math.round(sheet.getBoundingClientRect().width) : 0;
@@ -80,6 +82,7 @@ if (scroller) {
   // How far the view is from the start, and the sizes behind it, so a
   // failure says why.
   result.startGap = Math.round(vertical ? maxLeft - scroller.scrollLeft : scroller.scrollTop);
+  result.viewLeft = Math.round(scroller.scrollLeft);
   result.viewWidth = scroller.clientWidth;
   result.pageWidth = scroller.scrollWidth;
   result.frameWidth = frame ? frame.offsetWidth : 0;
