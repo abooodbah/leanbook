@@ -97,6 +97,90 @@ if (pane && pane.dataset.spine !== undefined) {
   result.windowSize = window.innerWidth + "x" + window.innerHeight;
   result.sizeLog = pane.dataset.sizeLog || "";
 }
+// Every control a person can reach has a name a screen reader can say, and
+// every string of the page is in the page's language.
+function nameOf(element) {
+  var named = "";
+  var labelledBy = element.getAttribute("aria-labelledby");
+  if (labelledBy) {
+    named = labelledBy.split(/\s+/).map(function (id) {
+      var label = document.getElementById(id);
+      return label ? label.textContent : "";
+    }).join(" ");
+  }
+  named = named.trim() || (element.getAttribute("aria-label") || "").trim();
+  if (!named && element.labels && element.labels.length) {
+    named = element.labels[0].textContent.trim();
+  }
+  if (!named && element.localName === "iframe") {
+    named = (element.title || "").trim();
+  }
+  return named || element.textContent.trim() || (element.title || "").trim() ||
+    (element.getAttribute("placeholder") || "").trim();
+}
+var describe = function (element) {
+  if (!element) {
+    return "";
+  }
+  return element.id || (element.localName + ":" + (nameOf(element) || "").slice(0, 24));
+};
+result.controls = 0;
+result.unnamed = 0;
+result.unnamedList = [];
+document.querySelectorAll("button, a[href], input:not([type=hidden]), select, textarea, iframe, [role=tab], [tabindex]").forEach(function (element) {
+  if (!element.getClientRects().length) {
+    return;
+  }
+  result.controls += 1;
+  if (!nameOf(element)) {
+    result.unnamed += 1;
+    if (result.unnamedList.length < 5) {
+      result.unnamedList.push(element.outerHTML.slice(0, 80));
+    }
+  }
+});
+result.untranslated = 0;
+result.untranslatedList = [];
+if (window.LeanBookText) {
+  // A string counts when it is another language's words for its key; text
+  // the reader put there itself, such as a book's author, does not.
+  var expect = function (element, key, actual) {
+    var shown = actual.trim();
+    var stale = shown !== window.LeanBookText.text(root.lang, key) &&
+      window.LeanBookText.languages.some(function (other) {
+        return shown === window.LeanBookText.text(other, key);
+      });
+    if (stale) {
+      result.untranslated += 1;
+      if (result.untranslatedList.length < 5) {
+        result.untranslatedList.push(key);
+      }
+    }
+  };
+  document.querySelectorAll("[data-i18n]").forEach(function (element) {
+    expect(element, element.dataset.i18n, element.textContent);
+  });
+  [["aria-label", "i18nAriaLabel"], ["title", "i18nTitle"], ["placeholder", "i18nPlaceholder"]].forEach(function (pair) {
+    document.querySelectorAll("[data-i18n-" + pair[0] + "]").forEach(function (element) {
+      expect(element, element.dataset[pair[1]], element.getAttribute(pair[0]) || "");
+    });
+  });
+}
+result.focused = describe(document.activeElement === document.body ? null : document.activeElement);
+result.focusPath = root.dataset.focusPath || "";
+// What a screen reader last heard, the frame's name, and the language of
+// the text taken from the book.
+result.announced = (document.getElementById("liveStatus") || {}).textContent || "";
+result.frameName = frame ? frame.title : "";
+result.contentsLang = (document.getElementById("contentsList") || { getAttribute: function () { return ""; } }).getAttribute("lang") || "";
+result.findSummary = (document.getElementById("findSummary") || {}).textContent || "";
+result.position = (document.getElementById("chapterPosition") || {}).textContent || "";
+// Windows high contrast: the page sees forced colours, and the current
+// chapter in the contents is marked by an underline, not by colour alone.
+result.forcedColors = window.matchMedia("(forced-colors: active)").matches ? 1 : 0;
+var currentEntry = document.querySelector('#contentsList a[aria-current="location"]');
+result.contrastStyled = currentEntry &&
+  /underline/.test(window.getComputedStyle(currentEntry).textDecorationLine) ? 1 : 0;
 var firstChapter = document.querySelector("#findList .find-chapter-name");
 result.findFirstChapter = firstChapter ? firstChapter.textContent : "";
 var sheet = document.getElementById("chapterSheet");

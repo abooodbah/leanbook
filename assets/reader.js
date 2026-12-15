@@ -13,6 +13,7 @@
   var root = document.documentElement;
   var elements = {
     chapterFrame: document.getElementById("chapterFrame"),
+    chrome: document.getElementById("chrome"),
     chapterNav: document.getElementById("chapterNav"),
     chapterNote: document.getElementById("chapterNote"),
     chapterPosition: document.getElementById("chapterPosition"),
@@ -61,6 +62,10 @@
   var THEMES = ["system", "light", "dark", "dim", "dusk"];
   var RTL_LANGUAGES = ["ar", "he", "fa", "ur", "yi", "ps", "sd", "ug", "dv", "ku"];
   var language = "en";
+  // The language setting (system, en, zh-CN or ja) and the system's language
+  // tag, from the host; the interface follows them in place.
+  var languageChoice = "system";
+  var systemTag = "";
   var currentTheme = "system";
   var settingsReturnFocus = null;
   var toastTimer = 0;
@@ -265,6 +270,30 @@
         return afterTurn(function () {
           stepResult(1);
         });
+      case "openSettings":
+        openSettings(false);
+        return pause(200);
+      case "language":
+        // As a person would: the language's button in Settings.
+        var choice = elements.settingsPanel.querySelector('input[name="settings-language"][value="' + value + '"]');
+        if (choice) {
+          choice.click();
+        }
+        return pause(300);
+      case "press":
+        // A key pressed where the focus is.
+        var focused = document.activeElement || document.body;
+        focused.dispatchEvent(new KeyboardEvent("keydown", {
+          key: value.replace(/^Shift\+/, ""), shiftKey: /^Shift\+/.test(value), bubbles: true, cancelable: true
+        }));
+        return pause(150);
+      case "noteFocus":
+        // Notes where the focus is, for the check of the focus path.
+        var noted = document.activeElement;
+        var name = noted && noted !== document.body
+          ? noted.id || noted.localName + ":" + noted.textContent.trim().slice(0, 24) : "none";
+        root.dataset.focusPath = (root.dataset.focusPath ? root.dataset.focusPath + ">" : "") + name;
+        return pause(0);
       case "clearPlaces":
         post({ type: "clearPlaces" });
         return pause(300);
@@ -1271,6 +1300,7 @@
         link.removeAttribute("aria-current");
       }
     });
+    rovingStops(elements.contentsList, "a[data-spine]", '[aria-current="location"]');
     if (current && current.scrollIntoView) {
       current.scrollIntoView({ block: "nearest" });
     }
@@ -1285,6 +1315,8 @@
     }
     var sameChapter = index === book.spineIndex && frameDocument();
     book.spineIndex = index;
+    // Screen readers name the frame by the chapter's title.
+    elements.chapterFrame.title = chapterName(index);
     elements.readerPane.dataset.spine = String(index);
     post({ type: "chapter", index: index, cause: cause });
     updateChapterControls();
@@ -1354,6 +1386,7 @@
       scrollView(1);
     } else if (book.page < book.pages - 1) {
       goToPage(book.page + 1);
+      announcePage();
       savePlaceSoon();
     } else {
       nextChapter();
@@ -1369,6 +1402,7 @@
       scrollView(-1);
     } else if (book.page > 0) {
       goToPage(book.page - 1);
+      announcePage();
       savePlaceSoon();
     } else {
       var previous = neighbour(book.spineIndex, -1);
@@ -1377,6 +1411,11 @@
         showChapter(previous, "", null, "previous");
       }
     }
+  }
+
+  // A screen reader hears the new page's number after a page turn.
+  function announcePage() {
+    announce(t("page.position", { page: book.page + 1, pages: book.pages }));
   }
 
   function lineStep(direction) {
@@ -1645,6 +1684,7 @@
     finding.id += 1;
     finding.query = "";
     finding.results = [];
+    finding.message = null;
     finding.current = -1;
     elements.findList.replaceChildren();
     elements.findSummary.textContent = "";
@@ -1670,11 +1710,14 @@
     });
   }
 
-  function showFindResults(message) {
+  function showFindResults(message, again) {
     if (!book || message.id !== finding.id) {
       return;
     }
-    root.dataset.findMs = String(Math.round(window.performance.now() - finding.started));
+    finding.message = message;
+    if (!again) {
+      root.dataset.findMs = String(Math.round(window.performance.now() - finding.started));
+    }
     finding.results = Array.isArray(message.results) ? message.results : [];
     var count = finding.results.length;
     var chapters = Number(message.chapters) || 0;
@@ -1720,7 +1763,10 @@
       group.appendChild(item);
     });
     elements.findList.replaceChildren(fragment);
-    announce(summary);
+    rovingStops(elements.findList, ".find-hit", '[aria-current="true"]');
+    if (!again) {
+      announce(summary);
+    }
     resolveFindWaiters();
   }
 
@@ -1741,6 +1787,7 @@
         button.removeAttribute("aria-current");
       }
     });
+    rovingStops(elements.findList, ".find-hit", '[aria-current="true"]');
     var target = { query: finding.query, ordinal: Number(hit.ordinal) || 0, spine: hit.spine };
     root.dataset.findSpine = String(hit.spine);
     rememberPlace();
@@ -1857,6 +1904,41 @@
     elements.contentsList.replaceChildren(fragment);
   }
 
+  // A list the Tab key enters once, at its current item, and the arrow
+  // keys move through: the contents and the results of Find.
+  function rovingStops(list, selector, currentSelector) {
+    var items = list.querySelectorAll(selector);
+    var current = list.querySelector(selector + currentSelector) || items[0] || null;
+    items.forEach(function (item) {
+      item.tabIndex = item === current ? 0 : -1;
+    });
+  }
+
+  function onRovingKey(list, selector, event) {
+    var items = Array.prototype.slice.call(list.querySelectorAll(selector));
+    var position = items.indexOf(event.target.closest ? event.target.closest(selector) : null);
+    if (position < 0 || event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+    var moves = { ArrowDown: position + 1, ArrowUp: position - 1, Home: 0, End: items.length - 1 };
+    if (!Object.prototype.hasOwnProperty.call(moves, event.key)) {
+      return;
+    }
+    event.preventDefault();
+    var next = items[Math.max(0, Math.min(items.length - 1, moves[event.key]))];
+    items.forEach(function (item) {
+      item.tabIndex = item === next ? 0 : -1;
+    });
+    next.focus();
+  }
+
+  elements.contentsList.addEventListener("keydown", function (event) {
+    onRovingKey(elements.contentsList, "a[data-spine]", event);
+  });
+  elements.findList.addEventListener("keydown", function (event) {
+    onRovingKey(elements.findList, ".find-hit", event);
+  });
+
   elements.contentsList.addEventListener("click", function (event) {
     var link = event.target.closest("a[data-spine]");
     if (!link) {
@@ -1920,6 +2002,11 @@
     root.setAttribute("data-has-document", "");
     elements.fileName.textContent = report.title || book.fileName;
     elements.fileMeta.textContent = report.creator || book.fileName;
+    // Text from the book is in the book's language, for screen readers.
+    var bookLanguage = String(report.language || "");
+    [elements.fileName, elements.fileMeta, elements.contentsList, elements.findList].forEach(function (element) {
+      element.setAttribute("lang", bookLanguage);
+    });
     elements.fileName.title = book.fileName;
     // Right-to-left books turn their pages the other way.
     elements.chapterNav.dir = report.direction === "rtl" ? "rtl" : "ltr";
@@ -2019,12 +2106,8 @@
   }
 
   // The last tab closed: the empty page again.
-  function showNoBook() {
-    delete elements.readerPane.dataset.spine;
-    delete elements.readerPane.dataset.place;
-    elements.readerPane.hidden = true;
-    root.removeAttribute("data-has-document");
-    elements.statePane.hidden = false;
+  // The empty page's words, and the toolbar's with no book.
+  function showStateText() {
     elements.statePane.dataset.state = "empty";
     elements.stateEyebrow.textContent = "LeanBook";
     elements.stateTitle.textContent = t("empty.title");
@@ -2032,6 +2115,17 @@
     elements.stateOpenButton.textContent = t("empty.openButton");
     elements.fileName.textContent = "LeanBook";
     elements.fileMeta.textContent = t("app.tagline");
+    elements.fileName.removeAttribute("lang");
+    elements.fileMeta.removeAttribute("lang");
+  }
+
+  function showNoBook() {
+    delete elements.readerPane.dataset.spine;
+    delete elements.readerPane.dataset.place;
+    elements.readerPane.hidden = true;
+    root.removeAttribute("data-has-document");
+    elements.statePane.hidden = false;
+    showStateText();
     post({ type: "documentTitle", title: "" });
     renderTabs();
     resolveChapterWaiters();
@@ -2141,7 +2235,10 @@
 
   // A book that cannot be opened: the error page when no book is open, or a
   // message over the books that are.
+  var lastError = null;
+
   function showBookError(message) {
+    lastError = message;
     var fileName = String(message.fileName || "");
     var reason = errorText(String(message.code || ""));
     if (books.length) {
@@ -2218,6 +2315,64 @@
     };
   }
 
+  // F6 moves between the parts of the window: the toolbar, the tabs, the
+  // contents and the book.
+  function regionTargets() {
+    var targets = [elements.themeButton];
+    var selectedTab = elements.tabStrip.querySelector('[aria-selected="true"]');
+    if (!elements.tabStrip.hidden && selectedTab) {
+      targets.push(selectedTab);
+    }
+    if (book) {
+      if (elements.contents.hasAttribute("data-collapsed")) {
+        targets.push(elements.contentsToggle);
+      } else {
+        targets.push(elements.findResults.hidden
+          ? elements.contentsList.querySelector('a[tabindex="0"]') || elements.findInput
+          : elements.findList.querySelector('.find-hit[tabindex="0"]') || elements.findInput);
+      }
+      targets.push(elements.docScroller);
+    } else if (!elements.statePane.hidden) {
+      targets.push(elements.stateOpenButton);
+    }
+    return targets.filter(Boolean);
+  }
+
+  function regionOf(element) {
+    if (!element || element === document.body || element === elements.chapterFrame) {
+      return element === elements.chapterFrame ? 3 : -1;
+    }
+    if (elements.chrome.contains(element)) {
+      return elements.tabStrip.contains(element) ? 1 : 0;
+    }
+    if (elements.contents.contains(element)) {
+      return 2;
+    }
+    return elements.docScroller.contains(element) || elements.statePane.contains(element) ? 3 : -1;
+  }
+
+  function moveRegion(step) {
+    var targets = regionTargets();
+    var active = document.activeElement;
+    var region = regionOf(active);
+    var position = -1;
+    targets.forEach(function (target, index) {
+      if (regionOf(target) === region) {
+        position = index;
+      }
+    });
+    var next = targets[(position + step + targets.length) % targets.length];
+    if (position < 0 && step < 0) {
+      next = targets[targets.length - 1];
+    }
+    if (next === elements.docScroller) {
+      focusBook();
+      elements.docScroller.classList.remove("quiet-focus");
+    } else if (next) {
+      next.focus();
+    }
+  }
+
   var SHORTCUTS = [
     { keys: "Ctrl+O", label: "shortcut.open", group: "shortcut.group.general",
       matches: function (event) { return event.ctrlKey && !event.shiftKey && !event.altKey && event.code === "KeyO"; },
@@ -2228,6 +2383,12 @@
     { keys: "Ctrl+/", label: "shortcut.settings", group: "shortcut.group.general",
       matches: function (event) { return event.ctrlKey && !event.altKey && (event.key === "/" || event.code === "Slash"); },
       run: function () { toggleSettings(false); } },
+    { keys: "F6", label: "shortcut.nextRegion", group: "shortcut.group.general",
+      matches: function (event) { return event.key === "F6" && !event.shiftKey && !event.ctrlKey && !event.altKey; },
+      run: function () { moveRegion(1); } },
+    { keys: "Shift+F6", label: "shortcut.previousRegion", group: "shortcut.group.general",
+      matches: function (event) { return event.key === "F6" && event.shiftKey && !event.ctrlKey && !event.altKey; },
+      run: function () { moveRegion(-1); } },
     { keys: "Esc", label: "shortcut.closePanel", group: "shortcut.group.general",
       matches: function (event) { return event.key === "Escape" && !elements.settingsPanel.hidden; },
       run: function () { closeSettings(true); } },
@@ -2344,6 +2505,9 @@
     elements.settingsPanel.querySelectorAll('input[name="settings-theme"]').forEach(function (input) {
       input.checked = input.value === currentTheme;
     });
+    elements.settingsPanel.querySelectorAll('input[name="settings-language"]').forEach(function (input) {
+      input.checked = input.value === languageChoice;
+    });
   }
 
   function placeSettingsPanel() {
@@ -2399,9 +2563,49 @@
   elements.settingsPanel.addEventListener("change", function (event) {
     if (event.target.name === "settings-theme") {
       chooseTheme(event.target.value);
+    } else if (event.target.name === "settings-language") {
+      chooseLanguage(event.target.value);
     }
   });
   elements.themeButton.addEventListener("click", cycleTheme);
+
+  // The interface language, changed in place: every string the page shows
+  // is set again, and the open books stay open.
+  var hostVersion = "";
+
+  function applyLanguage(code) {
+    language = Text.languages.indexOf(code) >= 0 ? code : "en";
+    translatePage();
+    applyTheme(currentTheme);
+    updateReadingControls();
+    if (hostVersion) {
+      elements.settingsVersion.textContent = t("settings.version", { version: hostVersion });
+    }
+    setContentsShown(!elements.contents.hasAttribute("data-collapsed"));
+    if (book) {
+      renderContents();
+      updateChapterControls();
+      renderTabs();
+      elements.chapterFrame.title = chapterName(book.spineIndex);
+      if (finding.message) {
+        showFindResults(finding.message, true);
+      }
+    } else if (!elements.statePane.hidden && elements.statePane.dataset.state === "fallback" && lastError) {
+      showBookError(lastError);
+    } else if (!elements.statePane.hidden) {
+      showStateText();
+    }
+    if (!elements.settingsPanel.hidden) {
+      renderShortcutList();
+    }
+    updateSettingsPanel();
+  }
+
+  function chooseLanguage(choice) {
+    languageChoice = choice;
+    applyLanguage(Text.resolveLanguage(choice, systemTag));
+    post({ type: "setLanguage", language: choice });
+  }
 
   // Messages from the host
 
@@ -2411,9 +2615,14 @@
     }
     switch (message.type) {
       case "host":
-        if (message.version) {
-          elements.settingsVersion.textContent = t("settings.version", { version: message.version });
-          elements.settingsVersion.hidden = false;
+        hostVersion = String(message.version || "");
+        elements.settingsVersion.hidden = !hostVersion;
+        if (["system"].concat(Text.languages).indexOf(message.language) >= 0) {
+          languageChoice = message.language;
+          systemTag = String(message.systemLanguage || "");
+          applyLanguage(Text.resolveLanguage(languageChoice, systemTag));
+        } else {
+          applyLanguage(language);
         }
         break;
       case "theme":

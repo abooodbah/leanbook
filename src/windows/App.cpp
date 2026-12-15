@@ -17,6 +17,7 @@
 #include "WebView2EnvironmentOptions.h"
 #include "core/HostJson.h"
 #include "core/HostRules.h"
+#include "core/HostText.h"
 #include "core/Json.h"
 #include "core/Links.h"
 #include "core/SmokeProbe.h"
@@ -346,7 +347,7 @@ void LeanBookApp::WebViewStartFailed() {
         StartWebView(true);
         return;
     }
-    Fail("LeanBook needs the Microsoft Edge WebView2 Runtime, and it could not start.");
+    Fail(Say("host.webviewMissing"));
 }
 
 void LeanBookApp::Fail(const std::string& message) {
@@ -367,6 +368,17 @@ void LeanBookApp::ResizeWebView() {
 }
 
 void LeanBookApp::ConfigureWebView() {
+    // Test runs only: Windows high contrast as the page sees it, emulated
+    // through the DevTools protocol (LEANBOOK_TEST_FORCED_COLORS=1), since a
+    // CI runner's own setting cannot be changed.
+    if (options_.testHook && EnvironmentValue(L"LEANBOOK_TEST_FORCED_COLORS") == L"1") {
+        webView_->CallDevToolsProtocolMethod(
+            L"Emulation.setEmulatedMedia",
+            L"{\"features\":[{\"name\":\"forced-colors\",\"value\":\"active\"}]}",
+            Callback<ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>(
+                [](HRESULT, LPCWSTR) -> HRESULT { return S_OK; })
+                .Get());
+    }
     ComPtr<ICoreWebView2Settings> settings;
     webView_->get_Settings(&settings);
     settings->put_IsScriptEnabled(TRUE);
@@ -685,7 +697,7 @@ void LeanBookApp::OpenBook(const std::wstring& path) {
 // A dropped book opens as a tab; anything else gets a word.
 void LeanBookApp::OpenDroppedFile(const std::wstring& path) {
     if (!host_rules::IsBookFileName(WideToUtf8(path))) {
-        SendStatus("LeanBook opens .epub files.", "warning");
+        SendStatus(Say("host.notBook"), "warning");
         return;
     }
     OpenBooks({path});
@@ -713,9 +725,10 @@ void LeanBookApp::ChooseBooks() {
     DWORD flags = 0;
     dialog->GetOptions(&flags);
     dialog->SetOptions(flags | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_ALLOWMULTISELECT);
-    const COMDLG_FILTERSPEC filters[] = {{L"EPUB books (*.epub)", L"*.epub"}};
+    const std::wstring filterName = Utf8ToWide(Say("host.epubFilter")) + L" (*.epub)";
+    const COMDLG_FILTERSPEC filters[] = {{filterName.c_str(), L"*.epub"}};
     dialog->SetFileTypes(1, filters);
-    dialog->SetTitle(L"Open a book");
+    dialog->SetTitle(Utf8ToWide(Say("host.openTitle")).c_str());
     dialogOpen_ = true;
     const HRESULT shown = dialog->Show(window_);
     dialogOpen_ = false;
@@ -837,9 +850,10 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
     } else if (type == "setLanguage") {
         const std::string name = host_json::GetString(*parsed, "language").value_or("");
         if (settings::IsLanguageName(name)) {
+            // The reader changes its own words in place, so open books stay
+            // open; the host's own strings follow from now on.
             language_ = settings::ParseLanguage(name);
             SaveSettings();
-            NavigateToReader();
         }
     } else if (type == "open") {
         PostMessageW(window_, kChooseBooksMessage, 0, 0);
@@ -1026,6 +1040,10 @@ void LeanBookApp::SaveSettings() const {
 
 const char* LeanBookApp::InterfaceLanguage() const {
     return settings::ResolveInterfaceLanguage(language_, systemLanguage_);
+}
+
+std::string LeanBookApp::Say(std::string_view key) const {
+    return std::string(host_text::Text(InterfaceLanguage(), key));
 }
 
 settings::Rgb LeanBookApp::WindowCanvas() const {

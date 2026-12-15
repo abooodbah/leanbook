@@ -9,8 +9,10 @@ web view once the first page shows and then closes the window. Settings are
 not read in a test run; LEANBOOK_TEST_THEME picks the theme.
 
 --views adds views of the reader after steps it takes first
-(LEANBOOK_TEST_ACTIONS, as in tests/hosts/run_scenario.py): the paged view
-in two columns, and a result of Find.
+(LEANBOOK_TEST_ACTIONS, as in tests/hosts/run_scenario.py) and with test
+settings: the paged view in two columns, a result of Find, the interface
+in Simplified Chinese and in Japanese, and Windows high contrast (emulated;
+Windows only).
 """
 
 from __future__ import annotations
@@ -25,8 +27,11 @@ HERE = Path(__file__).resolve().parent
 MAKE_BOOKS = HERE.parent / "fixtures" / "make_books.py"
 DEFAULT_BOOKS = ["epub2-ncx", "arabic-rtl", "japanese-vertical"]
 VIEWS = {
-    "paged": ("thousand-pages", "view:paged;columns:2;nextPage"),
-    "find": ("small", "find:lantern;findResult:2"),
+    "paged": ("thousand-pages", "view:paged;columns:2;nextPage", {}),
+    "find": ("small", "find:lantern;findResult:2", {}),
+    "chinese": ("chinese", "find:\u706f", {"LEANBOOK_TEST_LANGUAGE": "zh-CN"}),
+    "japanese": ("japanese-vertical", "openSettings", {"LEANBOOK_TEST_LANGUAGE": "ja"}),
+    "contrast": ("small", "chapter:1;find:lantern", {"LEANBOOK_TEST_FORCED_COLORS": "1"}),
 }
 
 
@@ -41,14 +46,14 @@ def main() -> int:
     args = parser.parse_args()
 
     books = args.out / "books"
-    shots = [(name, name, "") for name in args.books] + [(view, *VIEWS[view]) for view in args.views]
-    needed = sorted({book for _, book, _ in shots})
+    shots = [(name, name, "", {}) for name in args.books] + [(view, *VIEWS[view]) for view in args.views]
+    needed = sorted({book for _, book, _, _ in shots})
     subprocess.run([sys.executable, str(MAKE_BOOKS), str(books), "--only", *needed], check=True)
     failures = 0
-    for label, name, actions in shots:
+    for label, name, actions, settings in shots:
         for theme in args.themes:
             target = (args.out / f"{label}-{theme}.png").resolve()
-            env = dict(os.environ, LEANBOOK_TEST_THEME=theme)
+            env = dict(os.environ, LEANBOOK_TEST_THEME=theme, **settings)
             env.pop("LEANBOOK_TEST_ACTIONS", None)
             if actions:
                 env["LEANBOOK_TEST_ACTIONS"] = actions

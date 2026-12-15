@@ -47,12 +47,26 @@ add_custom_command(
   VERBATIM)
 add_custom_target(leanbook_runtime_assets ALL DEPENDS "${LEANBOOK_RUNTIME_STAMP}")
 
+# The hosts' own strings come from the reader's string table
+# (src/core/HostText.h).
+set(LEANBOOK_GENERATED "${CMAKE_BINARY_DIR}/generated")
+add_custom_command(
+  OUTPUT "${LEANBOOK_GENERATED}/HostText.inc"
+  COMMAND "${CMAKE_COMMAND}" -E make_directory "${LEANBOOK_GENERATED}"
+  COMMAND "${LEANBOOK_NODE_EXECUTABLE}" "${LEANBOOK_ROOT}/scripts/host-text.mjs"
+          "${LEANBOOK_GENERATED}/HostText.inc"
+  DEPENDS "${LEANBOOK_ROOT}/assets/text.js" "${LEANBOOK_ROOT}/scripts/host-text.mjs"
+  COMMENT "Writing the hosts' strings from the reader's string table"
+  VERBATIM)
+add_custom_target(leanbook_host_text DEPENDS "${LEANBOOK_GENERATED}/HostText.inc")
+
 if(BUILD_TESTING)
   # Request rules, settings, hook parsing and message parsing are plain C++,
   # so every system checks the rules both hosts compile.
   add_executable(leanbook_host_logic_tests "${LEANBOOK_ROOT}/tests/hosts/HostLogicTests.cpp")
   target_compile_features(leanbook_host_logic_tests PRIVATE cxx_std_17)
-  target_include_directories(leanbook_host_logic_tests PRIVATE "${LEANBOOK_ROOT}/src")
+  target_include_directories(leanbook_host_logic_tests PRIVATE "${LEANBOOK_ROOT}/src" "${LEANBOOK_GENERATED}")
+  add_dependencies(leanbook_host_logic_tests leanbook_host_text)
   target_link_libraries(leanbook_host_logic_tests PRIVATE leanbook_core)
   target_compile_options(leanbook_host_logic_tests PRIVATE ${LEANBOOK_CORE_WARNINGS})
   add_test(NAME leanbook-host-logic COMMAND leanbook_host_logic_tests)
@@ -128,12 +142,13 @@ if(WIN32)
     "${LEANBOOK_ROOT}/src/windows/Platform.cpp"
     "${LEANBOOK_ROOT}/src/windows/LeanBook.rc"
     "${LEANBOOK_GENERATED_DIR}/LeanBook.manifest")
-  add_dependencies(LeanBook leanbook_runtime_assets)
+  add_dependencies(LeanBook leanbook_runtime_assets leanbook_host_text)
   target_compile_features(LeanBook PRIVATE cxx_std_17)
   target_include_directories(LeanBook PRIVATE
     "${LEANBOOK_ROOT}/src"
     "${LEANBOOK_ROOT}/src/windows"
     "${LEANBOOK_GENERATED_DIR}"
+    "${LEANBOOK_GENERATED}"
     "${LEANBOOK_WEBVIEW2_SDK}/build/native/include")
   target_compile_definitions(LeanBook PRIVATE
     UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _WIN32_WINNT=0x0A00)
@@ -217,12 +232,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     "${LEANBOOK_ROOT}/src/linux/main.cpp"
     "${LEANBOOK_ROOT}/src/linux/LinuxApp.cpp"
     "${LEANBOOK_ROOT}/src/linux/Timing.cpp")
-  add_dependencies(leanbook leanbook_runtime_assets leanbook_request_guard)
+  add_dependencies(leanbook leanbook_runtime_assets leanbook_request_guard leanbook_host_text)
   set_target_properties(leanbook PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}")
   target_compile_features(leanbook PRIVATE cxx_std_17)
   target_compile_options(leanbook PRIVATE -Wall -Wextra -Wpedantic -Werror)
-  target_include_directories(leanbook PRIVATE "${LEANBOOK_ROOT}/src")
+  target_include_directories(leanbook PRIVATE "${LEANBOOK_ROOT}/src" "${LEANBOOK_GENERATED}")
   target_compile_definitions(leanbook PRIVATE
     "LEANBOOK_INSTALL_ASSETS_DIR=\"${CMAKE_INSTALL_FULL_DATADIR}/leanbook/assets\""
     "LEANBOOK_GUARD_DIRECTORY=\"${LEANBOOK_GUARD_FROM_BIN}\""

@@ -270,7 +270,10 @@ when the part is read. The book itself is not changed.
 | `--guard-test=PORT` | Linux: loads a page with no policy whose style sheet, picture, script and fetch all point at `127.0.0.1:PORT`, prints each request the guard stops, then `LEANBOOK_GUARD_TEST done ready=1` once the guard ran, and closes the window. |
 
 In a test run, `LEANBOOK_TEST_THEME` and `LEANBOOK_TEST_LANGUAGE` choose the
-theme and the language, and `LEANBOOK_SMOKE_EXPECT` (`book`, `error` or
+theme and the language, `LEANBOOK_TEST_FORCED_COLORS=1` makes the page see
+Windows high contrast on Windows (through the DevTools protocol's
+`Emulation.setEmulatedMedia`, since a runner's own setting cannot be
+changed), and `LEANBOOK_SMOKE_EXPECT` (`book`, `error` or
 `empty`) the state the smoke test expects. `--smoke-test` opens up to four
 books as tabs. `LEANBOOK_TEST_ACTIONS` lists steps for the reader, joined
 by `;` (`chapter:N`, `next`, `scroll:F`, `tab:N`, `closeTab`,
@@ -280,7 +283,9 @@ for a key pressed in the chapter, `wheel:N` for a wheel movement of N
 notches, `nudge:F` to move the chapter's view by F pages without a page
 turn, `click:nextPage`, `click:previousPage`, `click:left` or
 `click:right` for the page's margin, `find:Q`, `findResult:N`,
-`findNext`, `clearPlaces`, `wait:MS`, `mark`); the smoke check runs after
+`findNext`, `openSettings`, `language:L` to choose a language in
+Settings, `press:K` for a key pressed where the focus is, `noteFocus`,
+`clearPlaces`, `wait:MS`, `mark`); the smoke check runs after
 the last one. With `--screenshot`, the screenshot is taken after the
 last step.
 `LEANBOOK_TEST_DROP` names a file the host handles as if it were dropped on
@@ -340,3 +345,32 @@ and range of at least five runs, next to LeanDoc 0.6.1 on the same runner.
   `tests/fixtures/find-cases.txt` holds cases both sides pass). The match is
   selected and highlighted, and the view is held on it, a third of the way
   down in the scrolling view.
+
+## 11. Languages and accessibility
+
+- **One string table.** Every string the interface shows is in
+  `assets/text.js`, in English, Simplified Chinese and Japanese, and every
+  table has every key with the same placeholders. The hosts' own strings
+  (the Open dialog, the file type name, and the messages shown when the
+  reader cannot start) are the `host.*` keys of the same table, written
+  into the hosts at build time by `scripts/host-text.mjs`
+  (`src/core/HostText.h`).
+- **Choosing a language.** Settings offers System, English, 简体中文 and
+  日本語. A change applies in place: open books stay open where they are,
+  and the host saves the choice. System follows the rule in section 8.
+- **Keyboard.** Every control can be reached and used with the keyboard.
+  F6 and Shift+F6 move between the toolbar, the tabs, the contents (or
+  the results of Find) and the book. The contents and the results are one
+  Tab stop each; the arrow keys, Home and End move through them. Every key
+  is listed in Settings.
+- **Screen readers.** Every control has a name. The chapter frame is named
+  by the chapter's title; text taken from a book (its title, author,
+  contents and the context of Find results) carries the book's language.
+  A page turn and a change of text size are announced, and buttons state
+  their shortcuts (`aria-keyshortcuts`).
+- **Windows high contrast.** Under forced colours the controls keep visible
+  borders, and the current chapter, the current result and the selected tab
+  are underlined rather than shown by colour alone. Find results use the
+  system's highlight colours. WebKitGTK has no forced colours mode, so this
+  applies to Windows only.
+

@@ -12,6 +12,7 @@
 #include "Timing.h"
 #include "core/HostJson.h"
 #include "core/HostRules.h"
+#include "core/HostText.h"
 #include "core/Json.h"
 #include "core/Links.h"
 #include "core/SmokeProbe.h"
@@ -340,7 +341,7 @@ bool LinuxApp::OpenDroppedFiles(GSList* files) {
         g_free(path);
     }
     if (paths.empty()) {
-        SendStatus("LeanBook opens .epub files.", "warning");
+        SendStatus(Say("host.notBook"), "warning");
         return false;
     }
     OpenPaths(paths);
@@ -365,10 +366,10 @@ void LinuxApp::ChooseBooks() {
         return;
     }
     GtkFileDialog* dialog = gtk_file_dialog_new();
-    gtk_file_dialog_set_title(dialog, "Open a book");
+    gtk_file_dialog_set_title(dialog, Say("host.openTitle").c_str());
     gtk_file_dialog_set_modal(dialog, TRUE);
     GtkFileFilter* filter = gtk_file_filter_new();
-    gtk_file_filter_set_name(filter, "EPUB books");
+    gtk_file_filter_set_name(filter, Say("host.epubFilter").c_str());
     gtk_file_filter_add_suffix(filter, "epub");
     gtk_file_filter_add_mime_type(filter, "application/epub+zip");
     GListStore* filters = g_list_store_new(GTK_TYPE_FILE_FILTER);
@@ -481,10 +482,8 @@ void LinuxApp::GuardFailed(std::string_view detail) {
         CompleteSmoke(false, detail);
         return;
     }
-    GtkAlertDialog* dialog = gtk_alert_dialog_new("LeanBook could not start its request guard.");
-    gtk_alert_dialog_set_detail(dialog,
-                                "Without it LeanBook shows no book. Installing LeanBook again "
-                                "puts it back.");
+    GtkAlertDialog* dialog = gtk_alert_dialog_new("%s", Say("host.guardTitle").c_str());
+    gtk_alert_dialog_set_detail(dialog, Say("host.guardDetail").c_str());
     gtk_alert_dialog_show(dialog, GTK_WINDOW(window_));
     g_object_unref(dialog);
 }
@@ -797,9 +796,10 @@ void LinuxApp::HandleMessage(JSCValue* message) {
     } else if (type == "setLanguage") {
         const std::string name = host_json::GetString(*parsed, "language").value_or("");
         if (settings::IsLanguageName(name)) {
+            // The reader changes its own words in place, so open books stay
+            // open; the host's own strings follow from now on.
             language_ = settings::ParseLanguage(name);
             SaveSettings();
-            NavigateToReader();
         }
     } else if (type == "open") {
         ChooseBooks();
@@ -930,6 +930,10 @@ void LinuxApp::SaveSettings() const {
 
 const char* LinuxApp::InterfaceLanguage() const {
     return settings::ResolveInterfaceLanguage(language_, systemLanguage_);
+}
+
+std::string LinuxApp::Say(std::string_view key) const {
+    return std::string(host_text::Text(InterfaceLanguage(), key));
 }
 
 bool LinuxApp::SystemPrefersDark() const {

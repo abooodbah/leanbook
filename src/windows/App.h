@@ -74,6 +74,8 @@ private:
     void LoadSettings();
     void SaveSettings() const;
     const char* InterfaceLanguage() const;
+    // A host string in the interface language (core/HostText.h).
+    std::string Say(std::string_view key) const;
     void ApplyWindowTheme();
     settings::Rgb WindowCanvas() const;
 
