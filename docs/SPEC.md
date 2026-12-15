@@ -219,17 +219,34 @@ when the part is read. The book itself is not changed.
 - **Store.** One small text file per user, a line per book with the key, the
   place and the time it was saved; at most 1,000 books, the oldest dropped
   first. No text from the book is stored. Settings has a button that clears
-  the file.
+  the file. A line that breaks these rules is dropped when the file is read
+  (`src/core/Places.*`).
   - Windows: `%LOCALAPPDATA%\LeanBook\places.txt`
   - Linux: `$XDG_STATE_HOME/leanbook/places.txt` (`~/.local/state` by default)
+  - A test run keeps places only in `LEANBOOK_TEST_DATA_DIR`, and none
+    without it.
+- **Saving and finding it.** The reader saves the place 0.4 seconds after
+  the view stops moving, when a chapter loads, and when it leaves a book or
+  a tab. When a book opens, the host sends the place saved for its key, and
+  the reader opens that chapter there. The first character in view is
+  found again after a change of text size, line spacing, font, page width
+  or window size: the view is held on the place until the reader scrolls,
+  types, clicks or touches.
+- **Tabs.** Each opened book is a tab. A book whose key is already open is
+  not opened twice: its tab comes forward. Only the shown tab's chapter is
+  loaded, and the host serves only that tab's parts. A dropped `.epub` file
+  opens as a tab; any other dropped file is refused with a message.
 
 ## 8. Settings
 
 - Windows: `HKEY_CURRENT_USER\Software\LeanBook`.
 - Linux: `$XDG_CONFIG_HOME/leanbook/settings.ini`.
 - Saved values: `Theme` (system, light, dark, dim, dusk) and `Language`
-  (system, en, zh-CN, ja). Text options and views are added with their
-  features.
+  (system, en, zh-CN, ja); `TextSize` (80, 90, 100, 110, 120, 135, 150, 175,
+  200 percent of the book's own size), `LineSpacing` (book, 1.4, 1.6, 1.8,
+  2.0), `PageWidth` (narrow, medium, wide, full), `Font` (book, serif,
+  sans), `View` (scroll, paged) and `Columns` (1, 2). A value outside these
+  lists reads as the default (`src/core/ReaderSettings.h`).
 - Test runs (any test hook) never read or write the user's settings.
 
 ## 9. Test hooks and measurement
@@ -244,11 +261,18 @@ when the part is read. The book itself is not changed.
 
 In a test run, `LEANBOOK_TEST_THEME` and `LEANBOOK_TEST_LANGUAGE` choose the
 theme and the language, and `LEANBOOK_SMOKE_EXPECT` (`book`, `error` or
-`empty`) the state the smoke test expects. A web link the reader asks the
+`empty`) the state the smoke test expects. `--smoke-test` opens up to four
+books as tabs. `LEANBOOK_TEST_ACTIONS` lists steps for the reader, joined
+by `;` (`chapter:N`, `next`, `scroll:F`, `tab:N`, `closeTab`,
+`textSize:V`, `lineSpacing:V`, `pageWidth:V`, `font:V`, `clearPlaces`,
+`wait:MS`, `mark`); the smoke check runs after the last one.
+`LEANBOOK_TEST_DROP` names a file the host handles as if it were dropped on
+the window once the first page shows. A web link the reader asks the
 host to open is printed as `LEANBOOK_EXTERNAL <url>` instead of opened.
 Each chapter the reader shows is printed as `LEANBOOK_CHAPTER <index>
 <cause>`: the spine index and what chose it (`open`, `next`, `previous`,
-`contents`, `link` or `back`). A newly opened book shows its first linear
+`contents`, `link`, `back`, `tab` for a tab shown again at its place, or
+`place` for a remembered place). A newly opened book shows its first linear
 spine item with the cause `open`, and nothing else. On Windows,
 `LEANBOOK_TEST_DATA_DIR` names the folder that holds the WebView2 profile,
 so a test can start on a new profile; on Linux the `XDG_*_HOME` variables

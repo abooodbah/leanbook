@@ -46,6 +46,17 @@ std::filesystem::path SettingsPath() {
     return std::filesystem::path(g_get_user_config_dir()) / "leanbook" / "settings.ini";
 }
 
+// The remembered places: $XDG_STATE_HOME/leanbook/places.txt. A test run
+// keeps them in LEANBOOK_TEST_DATA_DIR, or nowhere.
+std::filesystem::path PlacesPath(bool testRun) {
+    if (testRun) {
+        const char* folder = g_getenv("LEANBOOK_TEST_DATA_DIR");
+        return folder != nullptr && *folder != '\0' ? std::filesystem::path(folder) / "places.txt"
+                                                     : std::filesystem::path();
+    }
+    return std::filesystem::path(g_get_user_state_dir()) / "leanbook" / "places.txt";
+}
+
 void FinishResponse(WebKitURISchemeRequest* request, GBytes* body, guint status,
                     const char* contentType, const char* policy = nullptr) {
     GInputStream* stream = body == nullptr ? g_memory_input_stream_new()
@@ -150,7 +161,14 @@ void LinuxApp::OnWindowFinalized(gpointer data, GObject*) {
 
 void LinuxApp::Initialize() {
     LoadSettings();
+    LoadPlaces();
     assetRoot_ = FindAssetRoot();
+    if (options_.testHook) {
+        const char* actions = g_getenv("LEANBOOK_TEST_ACTIONS");
+        testActions_ = options_.smokeTest && actions != nullptr ? actions : "";
+        const char* drop = g_getenv("LEANBOOK_TEST_DROP");
+        testDrop_ = drop != nullptr ? drop : "";
+    }
 
     window_ = gtk_application_window_new(application_);
     g_object_weak_ref(G_OBJECT(window_), OnWindowFinalized, this);
@@ -160,6 +178,13 @@ void LinuxApp::Initialize() {
     g_signal_connect(window_, "map", G_CALLBACK(OnWindowMapped), this);
     g_signal_connect(gtk_settings_get_default(), "notify::gtk-application-prefer-dark-theme",
                      G_CALLBACK(OnSystemThemeChanged), this);
+
+    // Dropped books open as tabs. The capture phase sees the drop before the
+    // web view, which would otherwise try to load the file.
+    GtkDropTarget* drop = gtk_drop_target_new(GDK_TYPE_FILE_LIST, GDK_ACTION_COPY);
+    gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(drop), GTK_PHASE_CAPTURE);
+    g_signal_connect(drop, "drop", G_CALLBACK(OnDrop), this);
+    gtk_widget_add_controller(window_, GTK_EVENT_CONTROLLER(drop));
 
     // The window shows before the web view exists, with the theme's
     // background, so starting WebKit does not delay the first frame.
@@ -289,7 +314,49 @@ void LinuxApp::OpenBook(const std::filesystem::path& path) {
     gchar* display = g_filename_display_basename(path.c_str());
     const std::string name = display != nullptr ? display : "";
     g_free(display);
-    PostJson(library_.Open(core::FileSource::Open(path), name));
+    PostJson(library_.Open(core::FileSource::Open(path), name, &places_));
+}
+
+gboolean LinuxApp::OnDrop(GtkDropTarget*, const GValue* value, double, double, gpointer data) {
+    if (!G_VALUE_HOLDS(value, GDK_TYPE_FILE_LIST)) {
+        return FALSE;
+    }
+    auto* list = static_cast<GdkFileList*>(g_value_get_boxed(value));
+    GSList* files = gdk_file_list_get_files(list);
+    const gboolean opened = static_cast<LinuxApp*>(data)->OpenDroppedFiles(files) ? TRUE : FALSE;
+    g_slist_free(files);
+    return opened;
+}
+
+// The books among dropped files open as tabs; anything else gets a word.
+bool LinuxApp::OpenDroppedFiles(GSList* files) {
+    std::vector<std::filesystem::path> paths;
+    for (GSList* item = files; item != nullptr; item = item->next) {
+        char* path = g_file_get_path(G_FILE(item->data));
+        if (path != nullptr && host_rules::IsBookFileName(path)) {
+            paths.emplace_back(path);
+        }
+        g_free(path);
+    }
+    if (paths.empty()) {
+        SendStatus("LeanBook opens .epub files.", "warning");
+        return false;
+    }
+    OpenPaths(paths);
+    return true;
+}
+
+// LEANBOOK_TEST_DROP: the file goes through the same steps as a real drop,
+// once the first page shows.
+void LinuxApp::TestDrop() {
+    if (testDrop_.empty()) {
+        return;
+    }
+    GFile* file = g_file_new_for_path(testDrop_.c_str());
+    testDrop_.clear();
+    GSList* files = g_slist_prepend(nullptr, file);
+    OpenDroppedFiles(files);
+    g_slist_free_full(files, g_object_unref);
 }
 
 void LinuxApp::ChooseBooks() {
@@ -633,6 +700,13 @@ void LinuxApp::HandleMessage(JSCValue* message) {
         TraceTiming("reader-ready");
         SendHost();
         SendTheme();
+        SendReading();
+        if (!testActions_.empty()) {
+            std::string json = "{\"type\":\"testActions\",\"actions\":\"";
+            core::AppendJsonString(json, testActions_);
+            json += "\"}";
+            PostJson(json);
+        }
         if (pendingPaths_.empty()) {
             SendEmpty();
         } else {
@@ -652,9 +726,31 @@ void LinuxApp::HandleMessage(JSCValue* message) {
                 screenshotTimer_ = g_timeout_add(400, OnScreenshotDelay, this);
             }
         }
+        TestDrop();
+        // With test actions the page is checked once the reader has done them.
+        if (options_.smokeTest && testActions_.empty()) {
+            StartSmokeProbe();
+        }
+    } else if (type == "actionsDone") {
         if (options_.smokeTest) {
             StartSmokeProbe();
         }
+    } else if (type == "setReading") {
+        if (settings::SetReadingOption(&reading_, host_json::GetString(*parsed, "name").value_or(""),
+                                       host_json::GetString(*parsed, "value").value_or(""))) {
+            SaveSettings();
+        }
+    } else if (type == "place") {
+        const std::string key = host_json::GetString(*parsed, "key").value_or("");
+        const std::string place = host_json::GetString(*parsed, "place").value_or("");
+        const auto now = static_cast<std::uint64_t>(g_get_real_time() / G_USEC_PER_SEC);
+        if (places_.Set(key, place, now)) {
+            SavePlaces();
+        }
+    } else if (type == "clearPlaces") {
+        places_.Clear();
+        SavePlaces();
+        PostJson("{\"type\":\"placesCleared\"}");
     } else if (type == "chapter") {
         // A test run prints each chapter the reader shows and what chose it.
         const std::optional<unsigned> index = host_json::GetUnsigned(*parsed, "index");
@@ -729,6 +825,10 @@ void LinuxApp::SendTheme() {
     PostJson(json);
 }
 
+void LinuxApp::SendReading() {
+    PostJson(settings::ReadingOptionsJson(reading_));
+}
+
 void LinuxApp::SendEmpty() {
     PostJson("{\"type\":\"empty\"}");
 }
@@ -756,6 +856,7 @@ void LinuxApp::LoadSettings() {
         }
         return;
     }
+    // The reading options: each saved name, read only if its value is allowed.
     GKeyFile* file = g_key_file_new();
     if (g_key_file_load_from_file(file, SettingsPath().c_str(), G_KEY_FILE_NONE, nullptr)) {
         if (char* theme = g_key_file_get_string(file, "Reader", "Theme", nullptr)) {
@@ -766,8 +867,35 @@ void LinuxApp::LoadSettings() {
             language_ = settings::ParseLanguage(language);
             g_free(language);
         }
+        for (const settings::ReadingOptionName& option : settings::kReadingOptionNames) {
+            if (char* value = g_key_file_get_string(file, "Reader", option.name, nullptr)) {
+                settings::SetReadingOption(&reading_, option.name, value);
+                g_free(value);
+            }
+        }
     }
     g_key_file_unref(file);
+}
+
+void LinuxApp::LoadPlaces() {
+    placesPath_ = PlacesPath(options_.testHook);
+    gchar* contents = nullptr;
+    gsize length = 0;
+    if (!placesPath_.empty() && g_file_get_contents(placesPath_.c_str(), &contents, &length, nullptr)) {
+        places_.Load(std::string_view(contents, length));
+    }
+    g_free(contents);
+}
+
+// Written whole each time: a small file, replaced in one step.
+void LinuxApp::SavePlaces() const {
+    if (placesPath_.empty()) {
+        return;
+    }
+    std::error_code ignored;
+    std::filesystem::create_directories(placesPath_.parent_path(), ignored);
+    const std::string text = places_.Serialize();
+    g_file_set_contents(placesPath_.c_str(), text.data(), static_cast<gssize>(text.size()), nullptr);
 }
 
 void LinuxApp::SaveSettings() const {
@@ -781,6 +909,9 @@ void LinuxApp::SaveSettings() const {
     g_key_file_load_from_file(file, path.c_str(), G_KEY_FILE_KEEP_COMMENTS, nullptr);
     g_key_file_set_string(file, "Reader", "Theme", settings::ThemeName(theme_));
     g_key_file_set_string(file, "Reader", "Language", settings::LanguageName(language_));
+    for (const settings::ReadingOptionName& option : settings::kReadingOptionNames) {
+        g_key_file_set_string(file, "Reader", option.name, (reading_.*option.member).c_str());
+    }
     g_key_file_save_to_file(file, path.c_str(), nullptr);
     g_key_file_unref(file);
 }

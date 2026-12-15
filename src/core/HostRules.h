@@ -161,11 +161,23 @@ inline std::string BlockedLine(std::string_view url) {
     return line;
 }
 
+// Whether a file a user drops or names is one LeanBook opens: its name ends
+// in .epub, in any letter case.
+inline bool IsBookFileName(std::string_view name) {
+    constexpr std::string_view kSuffix = ".epub";
+    if (name.size() <= kSuffix.size()) {
+        return false;
+    }
+    const std::string_view end = name.substr(name.size() - kSuffix.size());
+    return StartsWithIgnoringCase(end, kSuffix);
+}
+
 // The line a test run prints when the reader shows a chapter: its index in
 // the spine and what chose it. Only the causes the reader sends are printed,
 // so the page cannot add other text to the output.
 inline std::optional<std::string> ChapterLine(std::uint64_t index, std::string_view cause) {
-    constexpr std::string_view kCauses[] = {"open", "next", "previous", "contents", "link", "back"};
+    constexpr std::string_view kCauses[] = {"open", "next",  "previous", "contents",
+                                            "link", "back",  "tab",      "place"};
     for (const std::string_view known : kCauses) {
         if (cause == known) {
             return "LEANBOOK_CHAPTER " + std::to_string(index) + " " + std::string(cause) + "\n";

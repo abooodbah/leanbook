@@ -200,6 +200,107 @@ inline const char* ResolveInterfaceLanguage(Language setting, std::string_view s
     return setting == Language::System ? SystemInterfaceLanguage(systemTag) : LanguageName(setting);
 }
 
+// How a book is set: text size, line spacing, page width, font, and the
+// scrolling or paged view with one or two columns. Each value is saved under
+// its own name (TextSize, LineSpacing, PageWidth, Font, View, Columns) as the
+// string the reader page uses; a value outside these lists reads as the
+// default, so a setting from a later version never breaks a start.
+struct ReadingOptions {
+    std::string textSize = "100";     // percent: 80 90 100 110 120 135 150 175 200
+    std::string lineSpacing = "book";  // book 1.4 1.6 1.8 2.0
+    std::string pageWidth = "medium";  // narrow medium wide full
+    std::string font = "book";         // book serif sans
+    std::string view = "scroll";       // scroll paged
+    std::string columns = "1";         // 1 2
+};
+
+inline bool IsOneOf(std::string_view value, std::initializer_list<std::string_view> allowed) {
+    for (const std::string_view choice : allowed) {
+        if (value == choice) {
+            return true;
+        }
+    }
+    return false;
+}
+
+inline bool IsTextSize(std::string_view value) {
+    return IsOneOf(value, {"80", "90", "100", "110", "120", "135", "150", "175", "200"});
+}
+inline bool IsLineSpacing(std::string_view value) {
+    return IsOneOf(value, {"book", "1.4", "1.6", "1.8", "2.0"});
+}
+inline bool IsPageWidth(std::string_view value) {
+    return IsOneOf(value, {"narrow", "medium", "wide", "full"});
+}
+inline bool IsFontChoice(std::string_view value) {
+    return IsOneOf(value, {"book", "serif", "sans"});
+}
+inline bool IsViewName(std::string_view value) {
+    return IsOneOf(value, {"scroll", "paged"});
+}
+inline bool IsColumnCount(std::string_view value) {
+    return IsOneOf(value, {"1", "2"});
+}
+
+// Sets one option by its saved name (TextSize) or the reader page's name
+// (textSize) if the value is allowed. Returns whether anything was set; an
+// unknown name or value changes nothing.
+inline bool SetReadingOption(ReadingOptions* options, std::string_view name, std::string_view value) {
+    struct Field {
+        std::string_view name;
+        std::string_view pageName;
+        bool (*allowed)(std::string_view);
+        std::string ReadingOptions::*member;
+    };
+    static const Field kFields[] = {
+        {"TextSize", "textSize", IsTextSize, &ReadingOptions::textSize},
+        {"LineSpacing", "lineSpacing", IsLineSpacing, &ReadingOptions::lineSpacing},
+        {"PageWidth", "pageWidth", IsPageWidth, &ReadingOptions::pageWidth},
+        {"Font", "font", IsFontChoice, &ReadingOptions::font},
+        {"View", "view", IsViewName, &ReadingOptions::view},
+        {"Columns", "columns", IsColumnCount, &ReadingOptions::columns},
+    };
+    for (const Field& field : kFields) {
+        if ((name == field.name || name == field.pageName) && field.allowed(value)) {
+            options->*field.member = std::string(value);
+            return true;
+        }
+    }
+    return false;
+}
+
+// The saved names, in order, for a host that writes the options out.
+struct ReadingOptionName {
+    const char* name;
+    std::string ReadingOptions::*member;
+};
+inline constexpr ReadingOptionName kReadingOptionNames[] = {
+    {"TextSize", &ReadingOptions::textSize},   {"LineSpacing", &ReadingOptions::lineSpacing},
+    {"PageWidth", &ReadingOptions::pageWidth}, {"Font", &ReadingOptions::font},
+    {"View", &ReadingOptions::view},           {"Columns", &ReadingOptions::columns},
+};
+
+// The options as the reader page reads them:
+// {"type":"reading","textSize":"100",...}.
+inline std::string ReadingOptionsJson(const ReadingOptions& options) {
+    std::string json = "{\"type\":\"reading\"";
+    const auto add = [&json](const char* key, const std::string& value) {
+        json += ",\"";
+        json += key;
+        json += "\":\"";
+        json += value;  // values come from the fixed lists above
+        json += '"';
+    };
+    add("textSize", options.textSize);
+    add("lineSpacing", options.lineSpacing);
+    add("pageWidth", options.pageWidth);
+    add("font", options.font);
+    add("view", options.view);
+    add("columns", options.columns);
+    json += '}';
+    return json;
+}
+
 // The reader page in the interface language: hosts open reader.html?lang=<it>
 // so the first paint is already translated.
 inline std::string ReaderUrl(std::string_view base, Language setting, std::string_view systemTag) {

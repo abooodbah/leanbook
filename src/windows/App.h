@@ -11,6 +11,7 @@
 
 #include "WebView2.h"
 #include "core/Library.h"
+#include "core/Places.h"
 #include "core/ReaderSettings.h"
 
 namespace leanbook::windows_host {
@@ -62,7 +63,12 @@ private:
     void PostJson(const std::string& json);
     void SendHost();
     void SendTheme();
+    void SendReading();
     void SendEmpty();
+    void LoadPlaces();
+    void SavePlaces() const;
+    void OpenDroppedFile(const std::wstring& path);
+    void TestDrop();
     void SendStatus(std::string_view message, std::string_view tone);
 
     void LoadSettings();
@@ -88,6 +94,15 @@ private:
     bool webViewStarted_ = false;
 
     settings::Theme theme_ = settings::Theme::System;
+    settings::ReadingOptions reading_;
+    // Remembered places (docs/SPEC.md section 7). A test run keeps them only
+    // in LEANBOOK_TEST_DATA_DIR, and none without it.
+    core::PlaceStore places_;
+    std::wstring placesPath_;
+    // Test runs only: the reader's steps (LEANBOOK_TEST_ACTIONS), and a file
+    // to drop on the window once the first page shows (LEANBOOK_TEST_DROP).
+    std::string testActions_;
+    std::wstring testDrop_;
     settings::Language language_ = settings::Language::System;
     std::string systemLanguage_;
     std::vector<std::wstring> pendingPaths_;

@@ -4,7 +4,8 @@
 // tests/hosts/HostLogicTests.cpp checks the parsing on every system. Both
 // hosts read their arguments as UTF-8 and hand them here.
 //
-//   --smoke-test [FILE]     open a window of its own, check the page, exit 0 or 1
+//   --smoke-test [FILE...]  open a window of its own with up to four books as
+//                           tabs, check the page, exit 0 or 1
 //   --trace-timing          print "LEANBOOK_TIMING <event> <ms> [details]" lines
 //   --exit-after-render=MS  close the window MS ms after the first page shows
 //   --screenshot=FILE       save a PNG of the window once the first page shows,
@@ -19,6 +20,7 @@
 //
 // Every hook is inert unless its flag is given.
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -32,6 +34,7 @@ constexpr std::string_view kTraceTimingFlag = "--trace-timing";
 constexpr std::string_view kExitAfterRenderFlag = "--exit-after-render=";
 constexpr std::string_view kScreenshotFlag = "--screenshot=";
 constexpr std::string_view kGuardTestFlag = "--guard-test=";
+constexpr std::size_t kMaximumSmokeBooks = 4;
 
 // A TCP port, 1 to 65535, written as plain decimal digits.
 inline std::optional<unsigned> ParsePort(std::string_view digits) {
@@ -103,7 +106,7 @@ struct Arguments {
 
 // Reads the command line after the program name. "--" ends the options;
 // every later argument is a path. Unknown options are ignored. --smoke-test
-// takes at most the one path that follows it.
+// opens at most kMaximumSmokeBooks books, as tabs.
 inline Arguments ParseArguments(const std::vector<std::string>& arguments) {
     Arguments parsed;
     bool afterSeparator = false;
@@ -147,8 +150,8 @@ inline Arguments ParseArguments(const std::vector<std::string>& arguments) {
         }
         parsed.paths.push_back(argument);
     }
-    if (parsed.smokeTest && parsed.paths.size() > 1) {
-        parsed.paths.resize(1);
+    if (parsed.smokeTest && parsed.paths.size() > kMaximumSmokeBooks) {
+        parsed.paths.resize(kMaximumSmokeBooks);
     }
     return parsed;
 }

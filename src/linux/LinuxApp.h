@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/Library.h"
+#include "core/Places.h"
 #include "core/ReaderSettings.h"
 
 namespace leanbook::linux_host {
@@ -61,6 +62,11 @@ private:
     void PostJson(const std::string& json);
     void SendHost();
     void SendTheme();
+    void SendReading();
+    void LoadPlaces();
+    void SavePlaces() const;
+    bool OpenDroppedFiles(GSList* files);
+    void TestDrop();
     void SendEmpty();
     void SendStatus(std::string_view message, std::string_view tone);
 
@@ -103,6 +109,8 @@ private:
     static gboolean OnSmokeTimeout(gpointer data);
     static gboolean OnExitAfterRender(gpointer data);
     static void OnSystemThemeChanged(GObject* object, GParamSpec* spec, gpointer data);
+    static gboolean OnDrop(GtkDropTarget* target, const GValue* value, double x, double y,
+                           gpointer data);
 
     GtkApplication* application_ = nullptr;
     GtkWidget* window_ = nullptr;
@@ -125,6 +133,15 @@ private:
     core::Library library_;
 
     settings::Theme theme_ = settings::Theme::System;
+    settings::ReadingOptions reading_;
+    // Remembered places (docs/SPEC.md section 7). A test run keeps them only
+    // in LEANBOOK_TEST_DATA_DIR, and none without it.
+    core::PlaceStore places_;
+    std::filesystem::path placesPath_;
+    // Test runs only: the reader's steps (LEANBOOK_TEST_ACTIONS), and a file
+    // to drop on the window once the first page shows (LEANBOOK_TEST_DROP).
+    std::string testActions_;
+    std::string testDrop_;
     settings::Language language_ = settings::Language::System;
     std::string systemLanguage_;
 

@@ -48,6 +48,8 @@
           <button id="openButton" class="button button-primary-quiet" type="button" title="Open a book (Ctrl+O)" data-i18n="open.button" data-i18n-title="open.title">Open</button>
         </div>
       </div>
+
+      <div id="tabStrip" class="tab-strip" role="tablist" aria-label="Open books" data-i18n-aria-label="tabs.label" hidden></div>
     </header>
 
     <div id="readerPane" class="reader" hidden>
@@ -110,6 +112,54 @@
         <label class="settings-choice"><input type="radio" name="settings-theme" value="dim" /><span class="theme-swatch" data-swatch="dim" aria-hidden="true"></span><span data-i18n="theme.dim">Dim</span></label>
         <label class="settings-choice"><input type="radio" name="settings-theme" value="dusk" /><span class="theme-swatch" data-swatch="dusk" aria-hidden="true"></span><span data-i18n="theme.dusk">Dusk</span></label>
       </fieldset>
+
+      <div class="settings-group" role="group" aria-labelledby="settingsTextLabel">
+        <span id="settingsTextLabel" class="settings-label" data-i18n="text.label">Text</span>
+        <div class="settings-row" role="group" aria-labelledby="textSizeLabel">
+          <span id="textSizeLabel" class="settings-row-label" data-i18n="text.size">Text size</span>
+          <button id="textSmaller" class="panel-button" type="button" aria-label="Smaller text" title="Smaller text (Ctrl+-)" data-i18n-aria-label="text.smaller" data-i18n-title="text.smallerTitle">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+          </button>
+          <output id="textSizeValue" class="settings-value" aria-live="polite">100%</output>
+          <button id="textLarger" class="panel-button" type="button" aria-label="Larger text" title="Larger text (Ctrl++)" data-i18n-aria-label="text.larger" data-i18n-title="text.largerTitle">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M8 3v10" /></svg>
+          </button>
+          <button id="textReset" class="button button-ghost" type="button" title="100% (Ctrl+0)" data-i18n="text.reset" data-i18n-title="text.resetTitle">Reset</button>
+        </div>
+        <label class="settings-row">
+          <span class="settings-row-label" data-i18n="text.lineSpacing">Line spacing</span>
+          <select id="lineSpacing" class="settings-select">
+            <option value="book" data-i18n="text.bookSpacing">The book's own</option>
+            <option value="1.4">1.4</option>
+            <option value="1.6">1.6</option>
+            <option value="1.8">1.8</option>
+            <option value="2.0">2.0</option>
+          </select>
+        </label>
+        <div class="settings-row" role="group" aria-labelledby="pageWidthLabel">
+          <span id="pageWidthLabel" class="settings-row-label" data-i18n="text.pageWidth">Page width</span>
+          <div class="segmented">
+            <button class="segment" type="button" data-reading="pageWidth" data-value="narrow" aria-pressed="false" data-i18n="text.narrow">Narrow</button>
+            <button class="segment" type="button" data-reading="pageWidth" data-value="medium" aria-pressed="true" data-i18n="text.medium">Medium</button>
+            <button class="segment" type="button" data-reading="pageWidth" data-value="wide" aria-pressed="false" data-i18n="text.wide">Wide</button>
+            <button class="segment" type="button" data-reading="pageWidth" data-value="full" aria-pressed="false" data-i18n="text.full">Full</button>
+          </div>
+        </div>
+        <div class="settings-row" role="group" aria-labelledby="fontLabel">
+          <span id="fontLabel" class="settings-row-label" data-i18n="text.font">Font</span>
+          <div class="segmented">
+            <button class="segment" type="button" data-reading="font" data-value="book" aria-pressed="true" data-i18n="text.bookFont">The book's</button>
+            <button class="segment" type="button" data-reading="font" data-value="serif" aria-pressed="false" data-i18n="text.serif">Serif</button>
+            <button class="segment" type="button" data-reading="font" data-value="sans" aria-pressed="false" data-i18n="text.sans">Sans-serif</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-group" role="group" aria-labelledby="settingsPlacesLabel">
+        <span id="settingsPlacesLabel" class="settings-label" data-i18n="places.label">Reading positions</span>
+        <p class="settings-note" data-i18n="places.note">LeanBook remembers where you stopped in each book, on this computer only. It keeps no text from the books.</p>
+        <button id="clearPlaces" class="button button-ghost" type="button" data-i18n="places.clear">Forget all reading positions</button>
+      </div>
 
       <h3 class="settings-label" data-i18n="settings.shortcuts">Keyboard shortcuts</h3>
       <div id="shortcutList" class="shortcut-list"></div>

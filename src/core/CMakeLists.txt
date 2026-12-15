@@ -28,6 +28,7 @@ set(LEANBOOK_CORE_SOURCES
   Library.cpp
   Links.cpp
   Paths.cpp
+  Places.cpp
   Serve.cpp
   Sha1.cpp
   Xml.cpp

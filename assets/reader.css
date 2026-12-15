@@ -715,6 +715,38 @@ body {
   opacity: 0.45;
 }
 
+.settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  min-height: 36px;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.settings-row-label {
+  min-width: 6.5rem;
+  color: var(--text-primary);
+  font-size: 13px;
+}
+
+.settings-value {
+  min-width: 3.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-select {
+  min-height: 30px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm, 6px);
+  background: var(--surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+}
+
 .settings-note {
   margin: var(--space-1) 0 0;
   color: var(--text-secondary);
@@ -1036,6 +1068,19 @@ body {
   height: 60vh;
   border: 0;
   background: transparent;
+}
+
+/* Page width: the measure of a chapter's text. */
+.reader[data-page-width="narrow"] {
+  --reading-measure: 30rem;
+}
+
+.reader[data-page-width="wide"] {
+  --reading-measure: 46rem;
+}
+
+.reader[data-page-width="full"] {
+  --reading-measure: 200rem;
 }
 
 /* A vertical chapter is as tall as the view and scrolls sideways only. */

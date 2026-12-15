@@ -7,7 +7,9 @@
 #include <shobjidl.h>
 
 #include <algorithm>
+#include <ctime>
 #include <filesystem>
+#include <fstream>
 #include <utility>
 
 #include "Platform.h"
@@ -107,6 +109,11 @@ LeanBookApp::LeanBookApp(LaunchOptions options) : options_(std::move(options)) {
 int LeanBookApp::Run(HINSTANCE instance, int showCommand) {
     instance_ = instance;
     LoadSettings();
+    LoadPlaces();
+    if (options_.testHook) {
+        testActions_ = options_.smokeTest ? WideToUtf8(EnvironmentValue(L"LEANBOOK_TEST_ACTIONS")) : "";
+        testDrop_ = EnvironmentValue(L"LEANBOOK_TEST_DROP");
+    }
     const std::wstring overridden = EnvironmentValue(L"LEANBOOK_ASSETS_DIR");
     assetDirectory_ = overridden.empty()
                           ? (std::filesystem::path(ExecutableDirectory()) / L"assets").wstring()
@@ -434,10 +441,21 @@ void LeanBookApp::ConfigureWebView() {
                 LPWSTR rawUri = nullptr;
                 arguments->get_Uri(&rawUri);
                 const std::string uri = WideToUtf8(TakeString(rawUri));
-                if (!host_rules::IsAllowedNavigation(uri, kOrigin)) {
-                    arguments->put_Cancel(TRUE);
-                    RefuseRequest(uri);
+                if (host_rules::IsAllowedNavigation(uri, kOrigin)) {
+                    return S_OK;
                 }
+                arguments->put_Cancel(TRUE);
+                // A file dropped on the window arrives as a navigation of the
+                // page to its file URL. It opens as a tab; the page stays.
+                if (host_rules::StartsWithIgnoringCase(uri, "file:")) {
+                    wchar_t path[32768] = {};
+                    DWORD length = static_cast<DWORD>(std::size(path));
+                    if (SUCCEEDED(PathCreateFromUrlW(Utf8ToWide(uri).c_str(), path, &length, 0))) {
+                        OpenDroppedFile(path);
+                        return S_OK;
+                    }
+                }
+                RefuseRequest(uri);
                 return S_OK;
             })
             .Get(),
@@ -658,7 +676,26 @@ void LeanBookApp::OpenBooks(const std::vector<std::wstring>& paths) {
 
 void LeanBookApp::OpenBook(const std::wstring& path) {
     const std::string name = WideToUtf8(std::filesystem::path(path).filename().wstring());
-    PostJson(library_.Open(OpenBookFile(path), name));
+    PostJson(library_.Open(OpenBookFile(path), name, &places_));
+}
+
+// A dropped book opens as a tab; anything else gets a word.
+void LeanBookApp::OpenDroppedFile(const std::wstring& path) {
+    if (!host_rules::IsBookFileName(WideToUtf8(path))) {
+        SendStatus("LeanBook opens .epub files.", "warning");
+        return;
+    }
+    OpenBooks({path});
+}
+
+// LEANBOOK_TEST_DROP: the file goes through the same steps as a real drop,
+// once the first page shows.
+void LeanBookApp::TestDrop() {
+    if (!testDrop_.empty()) {
+        const std::wstring path = testDrop_;
+        testDrop_.clear();
+        OpenDroppedFile(path);
+    }
 }
 
 void LeanBookApp::ChooseBooks() {
@@ -733,6 +770,13 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
         TraceTiming("reader-ready");
         SendHost();
         SendTheme();
+        SendReading();
+        if (!testActions_.empty()) {
+            std::string json = "{\"type\":\"testActions\",\"actions\":\"";
+            core::AppendJsonString(json, testActions_);
+            json += "\"}";
+            PostJson(json);
+        }
         if (pendingPaths_.empty()) {
             SendEmpty();
         } else {
@@ -752,9 +796,31 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
                 SetTimer(window_, kScreenshotTimer, 400, nullptr);
             }
         }
+        TestDrop();
+        // With test actions the page is checked once the reader has done them.
+        if (options_.smokeTest && testActions_.empty()) {
+            StartSmokeProbe();
+        }
+    } else if (type == "actionsDone") {
         if (options_.smokeTest) {
             StartSmokeProbe();
         }
+    } else if (type == "setReading") {
+        if (settings::SetReadingOption(&reading_, host_json::GetString(*parsed, "name").value_or(""),
+                                       host_json::GetString(*parsed, "value").value_or(""))) {
+            SaveSettings();
+        }
+    } else if (type == "place") {
+        const std::string key = host_json::GetString(*parsed, "key").value_or("");
+        const std::string place = host_json::GetString(*parsed, "place").value_or("");
+        const auto now = static_cast<std::uint64_t>(_time64(nullptr));
+        if (places_.Set(key, place, now)) {
+            SavePlaces();
+        }
+    } else if (type == "clearPlaces") {
+        places_.Clear();
+        SavePlaces();
+        PostJson("{\"type\":\"placesCleared\"}");
     } else if (type == "setTheme") {
         const std::string name = host_json::GetString(*parsed, "theme").value_or("");
         if (settings::IsThemeName(name)) {
@@ -826,6 +892,10 @@ void LeanBookApp::SendTheme() {
     PostJson(json);
 }
 
+void LeanBookApp::SendReading() {
+    PostJson(settings::ReadingOptionsJson(reading_));
+}
+
 void LeanBookApp::SendEmpty() {
     PostJson("{\"type\":\"empty\"}");
 }
@@ -869,6 +939,54 @@ void LeanBookApp::LoadSettings() {
                      &bytes) == ERROR_SUCCESS) {
         language_ = settings::ParseLanguage(WideToUtf8(value));
     }
+    // The reading options: each saved name, read only if its value is allowed.
+    for (const settings::ReadingOptionName& option : settings::kReadingOptionNames) {
+        bytes = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, kSettingsKey, Utf8ToWide(option.name).c_str(),
+                         RRF_RT_REG_SZ, nullptr, value, &bytes) == ERROR_SUCCESS) {
+            settings::SetReadingOption(&reading_, option.name, WideToUtf8(value));
+        }
+    }
+}
+
+// The remembered places: %LOCALAPPDATA%\LeanBook\places.txt. A test run keeps
+// them in LEANBOOK_TEST_DATA_DIR, or nowhere.
+void LeanBookApp::LoadPlaces() {
+    if (options_.testHook) {
+        const std::wstring folder = EnvironmentValue(L"LEANBOOK_TEST_DATA_DIR");
+        placesPath_ = folder.empty() ? std::wstring() : (std::filesystem::path(folder) / L"places.txt").wstring();
+    } else {
+        placesPath_ = (std::filesystem::path(LocalAppDataDirectory()) / L"LeanBook" / L"places.txt").wstring();
+    }
+    if (placesPath_.empty()) {
+        return;
+    }
+    std::ifstream file(std::filesystem::path(placesPath_), std::ios::binary);
+    std::string text;
+    text.resize(core::kMaximumPlacesFileBytes);
+    file.read(text.data(), static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<std::size_t>(file.gcount()));
+    places_.Load(text);
+}
+
+// Written whole each time to a new file that then replaces the old one.
+void LeanBookApp::SavePlaces() const {
+    if (placesPath_.empty()) {
+        return;
+    }
+    const std::filesystem::path path(placesPath_);
+    std::error_code ignored;
+    std::filesystem::create_directories(path.parent_path(), ignored);
+    const std::filesystem::path temporary = path.wstring() + L".new";
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        const std::string text = places_.Serialize();
+        file.write(text.data(), static_cast<std::streamsize>(text.size()));
+        if (!file) {
+            return;
+        }
+    }
+    MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
 }
 
 void LeanBookApp::SaveSettings() const {
@@ -886,6 +1004,9 @@ void LeanBookApp::SaveSettings() const {
     };
     setString(L"Theme", Utf8ToWide(settings::ThemeName(theme_)));
     setString(L"Language", Utf8ToWide(settings::LanguageName(language_)));
+    for (const settings::ReadingOptionName& option : settings::kReadingOptionNames) {
+        setString(Utf8ToWide(option.name).c_str(), Utf8ToWide(reading_.*option.member));
+    }
     RegCloseKey(key);
 }
 

@@ -60,7 +60,8 @@ std::string Library::OpenFailedMessage(std::string_view displayName) {
     return ErrorMessage(displayName, "read-failed", "LeanBook could not read this file.");
 }
 
-std::string Library::Open(std::unique_ptr<ByteSource> source, std::string_view displayName) {
+std::string Library::Open(std::unique_ptr<ByteSource> source, std::string_view displayName,
+                          const PlaceStore* places) {
     if (source == nullptr) {
         return OpenFailedMessage(displayName);
     }
@@ -72,7 +73,16 @@ std::string Library::Open(std::unique_ptr<ByteSource> source, std::string_view d
     std::string json = "{\"type\":\"book\",\"tab\":" + std::to_string(tab) + ",\"base\":\"/book/" +
                        std::to_string(tab) + "/1/\",\"fileName\":\"";
     AppendJsonString(json, displayName);
-    json += "\",\"report\":";
+    json += "\"";
+    // The place saved for this book, if any: the reader opens there.
+    if (places != nullptr) {
+        if (const std::optional<std::string> place = places->Get(result.book->Info().key)) {
+            json += ",\"place\":\"";
+            AppendJsonString(json, *place);
+            json += "\"";
+        }
+    }
+    json += ",\"report\":";
     json += ReportToJson(result);
     json += "}";
     Entry entry;

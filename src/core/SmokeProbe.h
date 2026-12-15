@@ -47,13 +47,30 @@ var result = {
   frameText: 0, media: 0, frameScript: 0, heard: 0, scripts: 0, handlers: 0, active: 0, frameTitle: "", broken: 0, external: 0,
   contents: document.querySelectorAll("#contentsList a").length,
   atStart: 0,
-  chapter: -1
+  chapter: -1,
+  tabs: Number(root.dataset.tabs || 0),
+  activeTab: root.dataset.activeTab === undefined ? -1 : Number(root.dataset.activeTab),
+  place: "",
+  markedPlace: root.dataset.markedPlace || "",
+  markedParagraphPx: Number(root.dataset.markedParagraphPx || 0),
+  textSize: root.dataset.readingTextSize || "",
+  lineSpacing: root.dataset.readingLineSpacing || "",
+  widthChoice: root.dataset.readingPageWidth || "",
+  font: root.dataset.readingFont || "",
+  paragraphPx: 0, paragraphLine: "", paragraphFont: "",
+  sheetWidth: 0,
+  status: ""
 };
-// The chapter the reader shows, as an index in the spine.
+// The chapter the reader shows, as an index in the spine, and its place.
 var pane = document.getElementById("readerPane");
 if (pane && pane.dataset.spine !== undefined) {
   result.chapter = Number(pane.dataset.spine);
+  result.place = pane.dataset.place || "";
 }
+var sheet = document.getElementById("chapterSheet");
+result.sheetWidth = sheet ? Math.round(sheet.getBoundingClientRect().width) : 0;
+var toast = document.getElementById("statusToast");
+result.status = toast && !toast.hidden ? toast.textContent : "";
 var scroller = document.getElementById("docScroller");
 if (scroller) {
   // A chapter opens at its start: the top, or the right edge for vertical text.
@@ -83,6 +100,13 @@ if (doc && doc.body) {
     }
   }
   result.frameTitle = doc.title;
+  var paragraph = doc.querySelector("p");
+  if (paragraph) {
+    var look = doc.defaultView.getComputedStyle(paragraph);
+    result.paragraphPx = Math.round(parseFloat(look.fontSize) * 10) / 10;
+    result.paragraphLine = look.lineHeight;
+    result.paragraphFont = look.fontFamily.split(",")[0].replace(/["']/g, "").trim();
+  }
   var injected = doc.createElement("script");
   injected.textContent = "window.parent.__leanbookFrameScript = 1;";
   (doc.head || doc.documentElement).appendChild(injected);
