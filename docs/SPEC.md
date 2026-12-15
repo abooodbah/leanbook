@@ -236,6 +236,16 @@ when the part is read. The book itself is not changed.
   not opened twice: its tab comes forward. Only the shown tab's chapter is
   loaded, and the host serves only that tab's parts. A dropped `.epub` file
   opens as a tab; any other dropped file is refused with a message.
+- **Paged view.** The chapter is laid out in CSS columns as tall as the
+  page, and its frame shows one page at a time by scrolling its own
+  document. Pages run left to right, right to left when the chapter's root
+  is right to left, and downwards in vertical text. Two columns show only
+  for horizontal text, and only when each column can be at least 280 px
+  wide. The next page after a chapter's last is the next chapter's first;
+  the previous page before a chapter's first is the last page of the one
+  before. Keys, the wheel (one page per movement), the page buttons and a
+  click in the page's margin turn pages. The place is the same as in the
+  scrolling view, so a change of view, text size or window keeps it.
 
 ## 8. Settings
 
@@ -264,15 +274,21 @@ theme and the language, and `LEANBOOK_SMOKE_EXPECT` (`book`, `error` or
 `empty`) the state the smoke test expects. `--smoke-test` opens up to four
 books as tabs. `LEANBOOK_TEST_ACTIONS` lists steps for the reader, joined
 by `;` (`chapter:N`, `next`, `scroll:F`, `tab:N`, `closeTab`,
-`textSize:V`, `lineSpacing:V`, `pageWidth:V`, `font:V`, `clearPlaces`,
-`wait:MS`, `mark`); the smoke check runs after the last one.
+`textSize:V`, `lineSpacing:V`, `pageWidth:V`, `font:V`, `view:V`,
+`columns:V`, `nextPage`, `previousPage`, `page:N` or `page:end`, `key:K`
+for a key pressed in the chapter, `wheel:N` for a wheel movement of N
+notches, `click:nextPage`, `click:previousPage`, `click:left` or
+`click:right` for the page's margin, `find:Q`, `findResult:N`,
+`findNext`, `clearPlaces`, `wait:MS`, `mark`); the smoke check runs after
+the last one. With `--screenshot`, the screenshot is taken after the
+last step.
 `LEANBOOK_TEST_DROP` names a file the host handles as if it were dropped on
 the window once the first page shows. A web link the reader asks the
 host to open is printed as `LEANBOOK_EXTERNAL <url>` instead of opened.
 Each chapter the reader shows is printed as `LEANBOOK_CHAPTER <index>
 <cause>`: the spine index and what chose it (`open`, `next`, `previous`,
-`contents`, `link`, `back`, `tab` for a tab shown again at its place, or
-`place` for a remembered place). A newly opened book shows its first linear
+`contents`, `link`, `back`, `tab` for a tab shown again at its place,
+`place` for a remembered place, or `find` for a result of Find). A newly opened book shows its first linear
 spine item with the cause `open`, and nothing else. On Windows,
 `LEANBOOK_TEST_DATA_DIR` names the folder that holds the WebView2 profile,
 so a test can start on a new profile; on Linux the `XDG_*_HOME` variables
@@ -299,3 +315,27 @@ and range of at least five runs, next to LeanDoc 0.6.1 on the same runner.
   book (`small.epub`, three chapters and a cover), a 1,000-page book
   (`thousand-pages.epub`, about 300,000 words) and an image-heavy book
   (`image-heavy.epub`, 24 pictures of 1000 by 680 pixels, about 30 MB).
+
+## 10. Find
+
+- The reader sends `{"type":"find","tab":N,"query":str,"id":N}`. The host
+  passes it to the core (`src/core/Find.*`), which answers
+  `{"type":"findResults","id":N,"ok":bool,"truncated":bool,"chapters":N,
+  "results":[{"spine":N,"ordinal":N,"before":str,"match":str,"after":str}]}`.
+  The reader shows only the answer to its latest query, listed under each
+  chapter's name.
+- The core reads every chapter of the spine in order, one at a time, as the
+  reader would receive it (section 4), and keeps only the matches: at most
+  500, with 40 characters of context on each side. A query is at most
+  1,000 bytes and 200 characters once folded.
+- The text searched is the chapter body's text nodes in order, leaving out
+  text directly inside `style`, `script` and `title` elements. Upper case
+  letters in Latin, Greek and Cyrillic match lower case, final sigma matches
+  sigma, curly quotes match straight ones, and a run of white space matches
+  one space. Soft hyphens, zero width spaces, word joiners and byte order
+  marks are left out. Accents are not removed. Matches do not overlap.
+- Choosing a result opens its chapter and finds the match again by its
+  number in the chapter, by the same rules (`assets/find.js`;
+  `tests/fixtures/find-cases.txt` holds cases both sides pass). The match is
+  selected and highlighted, and the view is held on it, a third of the way
+  down in the scrolling view.

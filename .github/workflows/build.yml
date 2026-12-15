@@ -99,7 +99,7 @@ jobs:
         shell: pwsh
         env:
           LEANBOOK_ASSETS_DIR: ${{ github.workspace }}/build/Release/assets
-        run: python tests/perf/screenshots.py --exe build/Release/LeanBook.exe --out artifacts/screenshots
+        run: python tests/perf/screenshots.py --exe build/Release/LeanBook.exe --out artifacts/screenshots --views paged find
 
       - name: Upload the ZIP and the measurements
         if: always()
@@ -189,7 +189,7 @@ jobs:
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
           export LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets"
           dbus-run-session -- python3 tests/perf/screenshots.py --exe build/bin/leanbook --out artifacts/screenshots \
-            --wrapper xvfb-run -a -s "-screen 0 1280x900x24"
+            --views paged find --wrapper xvfb-run -a -s "-screen 0 1280x900x24"
 
       - name: Upload the measurements
         if: always()

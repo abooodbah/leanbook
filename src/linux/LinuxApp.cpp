@@ -165,7 +165,8 @@ void LinuxApp::Initialize() {
     assetRoot_ = FindAssetRoot();
     if (options_.testHook) {
         const char* actions = g_getenv("LEANBOOK_TEST_ACTIONS");
-        testActions_ = options_.smokeTest && actions != nullptr ? actions : "";
+        // Steps for the reader in a smoke test, or before a screenshot.
+        testActions_ = (options_.smokeTest || !options_.screenshotPath.empty()) && actions != nullptr ? actions : "";
         const char* drop = g_getenv("LEANBOOK_TEST_DROP");
         testDrop_ = drop != nullptr ? drop : "";
     }
@@ -721,7 +722,7 @@ void LinuxApp::HandleMessage(JSCValue* message) {
             if (options_.exitAfterRenderMs && exitTimer_ == 0) {
                 exitTimer_ = g_timeout_add(*options_.exitAfterRenderMs, OnExitAfterRender, this);
             }
-            if (!options_.screenshotPath.empty() && screenshotTimer_ == 0) {
+            if (!options_.screenshotPath.empty() && screenshotTimer_ == 0 && testActions_.empty()) {
                 // Fonts and pictures settle within a moment of the first page.
                 screenshotTimer_ = g_timeout_add(400, OnScreenshotDelay, this);
             }
@@ -734,6 +735,9 @@ void LinuxApp::HandleMessage(JSCValue* message) {
     } else if (type == "actionsDone") {
         if (options_.smokeTest) {
             StartSmokeProbe();
+        }
+        if (!options_.screenshotPath.empty() && screenshotTimer_ == 0) {
+            screenshotTimer_ = g_timeout_add(400, OnScreenshotDelay, this);
         }
     } else if (type == "setReading") {
         if (settings::SetReadingOption(&reading_, host_json::GetString(*parsed, "name").value_or(""),
@@ -760,6 +764,14 @@ void LinuxApp::HandleMessage(JSCValue* message) {
                 std::fwrite(line->data(), 1, line->size(), stdout);
                 std::fflush(stdout);
             }
+        }
+    } else if (type == "find") {
+        // Find in a tab's book (src/core/Find.h). The core limits the query.
+        const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab");
+        const std::optional<unsigned> id = host_json::GetUnsigned(*parsed, "id");
+        const std::optional<std::string> query = host_json::GetString(*parsed, "query");
+        if (tab && id && query) {
+            PostJson(library_.Find(*tab, *query, *id));
         }
     } else if (type == "close") {
         if (const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab")) {

@@ -59,7 +59,17 @@ var result = {
   font: root.dataset.readingFont || "",
   paragraphPx: 0, paragraphLine: "", paragraphFont: "",
   sheetWidth: 0,
-  status: ""
+  status: "",
+  view: root.dataset.readingView || "",
+  columns: root.dataset.readingColumns || "",
+  columnsShown: 0, page: -1, pages: 0, pageStep: 0, frameScroll: 0,
+  markedPages: Number(root.dataset.markedPages || 0),
+  findResults: root.dataset.findResults === undefined ? -1 : Number(root.dataset.findResults),
+  findChapters: Number(root.dataset.findChapters || 0),
+  findMs: Number(root.dataset.findMs || -1),
+  findSpine: root.dataset.findSpine === undefined ? -1 : Number(root.dataset.findSpine),
+  findShown: Number(root.dataset.findShown || 0),
+  findSelection: "", findInView: 0, findFirstChapter: ""
 };
 // The chapter the reader shows, as an index in the spine, and its place.
 var pane = document.getElementById("readerPane");
@@ -68,7 +78,15 @@ if (pane && pane.dataset.spine !== undefined) {
   result.place = pane.dataset.place || "";
   // "start", a place, or "" once the reader has moved the view.
   result.hold = pane.dataset.hold || "";
+  // The paged view: the page shown, from 0, and how far the chapter's own
+  // view has moved, which must be that many pages.
+  result.columnsShown = Number(pane.dataset.columnsShown || 0);
+  result.page = pane.dataset.page === undefined ? -1 : Number(pane.dataset.page);
+  result.pages = Number(pane.dataset.pages || 0);
+  result.pageStep = Number(pane.dataset.pageStep || 0);
 }
+var firstChapter = document.querySelector("#findList .find-chapter-name");
+result.findFirstChapter = firstChapter ? firstChapter.textContent : "";
 var sheet = document.getElementById("chapterSheet");
 result.sheetWidth = sheet ? Math.round(sheet.getBoundingClientRect().width) : 0;
 var toast = document.getElementById("statusToast");
@@ -106,6 +124,26 @@ if (doc && doc.body) {
     }
   }
   result.frameTitle = doc.title;
+  result.frameScroll = Math.round(Math.abs(doc.defaultView.scrollX) + doc.defaultView.scrollY);
+  // The columns of text on the page shown: the body's boxes inside the frame.
+  result.pageColumns = Array.prototype.filter.call(doc.body.getClientRects(), function (box) {
+    return box.width > 0 && box.left >= -1 && box.right <= frame.clientWidth + 1;
+  }).length;
+  // The text Find selected, and whether all of it is in view: inside the
+  // chapter's frame and inside the reading area.
+  var selection = doc.getSelection();
+  if (selection && selection.rangeCount) {
+    result.findSelection = selection.toString();
+    var hit = selection.getRangeAt(0).getBoundingClientRect();
+    var frameBox = frame.getBoundingClientRect();
+    var viewBox = scroller ? scroller.getBoundingClientRect() : frameBox;
+    var left = frameBox.left + hit.left;
+    var top = frameBox.top + hit.top;
+    result.findInView = hit.width > 0 && hit.left >= -1 && hit.top >= -1 &&
+      hit.right <= frame.clientWidth + 1 && hit.bottom <= frame.clientHeight + 1 &&
+      left >= viewBox.left - 1 && top >= viewBox.top - 1 &&
+      left + hit.width <= viewBox.right + 1 && top + hit.height <= viewBox.bottom + 1 ? 1 : 0;
+  }
   var paragraph = doc.querySelector("p");
   if (paragraph) {
     var look = doc.defaultView.getComputedStyle(paragraph);

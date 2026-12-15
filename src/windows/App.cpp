@@ -111,7 +111,10 @@ int LeanBookApp::Run(HINSTANCE instance, int showCommand) {
     LoadSettings();
     LoadPlaces();
     if (options_.testHook) {
-        testActions_ = options_.smokeTest ? WideToUtf8(EnvironmentValue(L"LEANBOOK_TEST_ACTIONS")) : "";
+        // Steps for the reader in a smoke test, or before a screenshot.
+        testActions_ = options_.smokeTest || !options_.screenshotPath.empty()
+                           ? WideToUtf8(EnvironmentValue(L"LEANBOOK_TEST_ACTIONS"))
+                           : "";
         testDrop_ = EnvironmentValue(L"LEANBOOK_TEST_DROP");
     }
     const std::wstring overridden = EnvironmentValue(L"LEANBOOK_ASSETS_DIR");
@@ -791,7 +794,7 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
             if (options_.exitAfterRenderMs) {
                 SetTimer(window_, kExitAfterRenderTimer, *options_.exitAfterRenderMs, nullptr);
             }
-            if (!options_.screenshotPath.empty()) {
+            if (!options_.screenshotPath.empty() && testActions_.empty()) {
                 // Fonts and pictures settle within a moment of the first page.
                 SetTimer(window_, kScreenshotTimer, 400, nullptr);
             }
@@ -804,6 +807,9 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
     } else if (type == "actionsDone") {
         if (options_.smokeTest) {
             StartSmokeProbe();
+        }
+        if (!options_.screenshotPath.empty()) {
+            SetTimer(window_, kScreenshotTimer, 400, nullptr);
         }
     } else if (type == "setReading") {
         if (settings::SetReadingOption(&reading_, host_json::GetString(*parsed, "name").value_or(""),
@@ -845,6 +851,14 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
                     *index, host_json::GetString(*parsed, "cause").value_or(""))) {
                 WriteStandardOutput(*line);
             }
+        }
+    } else if (type == "find") {
+        // Find in a tab's book (src/core/Find.h). The core limits the query.
+        const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab");
+        const std::optional<unsigned> id = host_json::GetUnsigned(*parsed, "id");
+        const std::optional<std::string> query = host_json::GetString(*parsed, "query");
+        if (tab && id && query) {
+            PostJson(library_.Find(*tab, *query, *id));
         }
     } else if (type == "close") {
         if (const std::optional<unsigned> tab = host_json::GetUnsigned(*parsed, "tab")) {

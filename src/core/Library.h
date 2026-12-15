@@ -42,6 +42,10 @@ public:
     void Close(unsigned tab);
     std::size_t Count() const { return books_.size(); }
 
+    // Finds a query in a tab's book (Find.h). Returns the findResults
+    // message for the reader, with ok false for an unknown tab.
+    std::string Find(unsigned tab, std::string_view query, unsigned id);
+
     // Answers a request for a path on the app origin that starts with
     // "book/", such as "book/3/1/OEBPS/Text/ch%201.xhtml".
     ServedPart Serve(std::string_view pathOnOrigin);

@@ -24,6 +24,7 @@ set(LEANBOOK_CORE_SOURCES
   ByteSource.cpp
   Css.cpp
   Entities.cpp
+  Find.cpp
   Epub.cpp
   Library.cpp
   Links.cpp

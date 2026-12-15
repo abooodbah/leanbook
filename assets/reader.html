@@ -11,6 +11,7 @@
     <title>LeanBook</title>
     <link rel="stylesheet" href="/reader.css" />
     <script src="/text.js" defer></script>
+    <script src="/find.js" defer></script>
     <script src="/reader.js" defer></script>
   </head>
   <body>
@@ -60,6 +61,13 @@
             <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 4L6 8l4 4" /></svg>
           </button>
         </div>
+        <form id="findForm" class="find-form" role="search" aria-label="Find in book" data-i18n-aria-label="find.label">
+          <input id="findInput" class="find-input" type="search" maxlength="200" autocomplete="off" spellcheck="false" placeholder="Find in book" aria-label="Find in book" title="Find in book (Ctrl+F)" data-i18n-placeholder="find.label" data-i18n-aria-label="find.label" data-i18n-title="find.title" />
+        </form>
+        <div id="findResults" class="find-results" hidden>
+          <p id="findSummary" class="find-summary" role="status"></p>
+          <ol id="findList" class="find-list" aria-labelledby="findSummary"></ol>
+        </div>
         <ol id="contentsList" class="outline-list" aria-labelledby="contentsLabel"></ol>
       </nav>
       <main id="docScroller" class="doc-scroller" tabindex="0" aria-label="Book" data-i18n-aria-label="book.label">
@@ -69,7 +77,9 @@
         </div>
         <nav id="chapterNav" class="chapter-nav" aria-label="Chapters" data-i18n-aria-label="chapter.navLabel">
           <button id="previousChapter" class="button button-secondary" type="button" data-i18n="chapter.previous">Previous chapter</button>
+          <button id="previousPage" class="button button-secondary" type="button" data-i18n="page.previous" hidden>Previous page</button>
           <span id="chapterPosition" class="chapter-position"></span>
+          <button id="nextPage" class="button button-secondary" type="button" data-i18n="page.next" hidden>Next page</button>
           <button id="nextChapter" class="button button-secondary" type="button" data-i18n="chapter.next">Next chapter</button>
         </nav>
       </main>
@@ -153,6 +163,25 @@
             <button class="segment" type="button" data-reading="font" data-value="sans" aria-pressed="false" data-i18n="text.sans">Sans-serif</button>
           </div>
         </div>
+      </div>
+
+      <div class="settings-group" role="group" aria-labelledby="settingsViewLabel">
+        <span id="settingsViewLabel" class="settings-label" data-i18n="view.label">View</span>
+        <div class="settings-row" role="group" aria-labelledby="viewLabel">
+          <span id="viewLabel" class="settings-row-label" data-i18n="view.layout">Layout</span>
+          <div class="segmented">
+            <button class="segment" type="button" data-reading="view" data-value="scroll" aria-pressed="true" data-i18n="view.scroll">Scrolling</button>
+            <button class="segment" type="button" data-reading="view" data-value="paged" aria-pressed="false" data-i18n="view.paged">Pages</button>
+          </div>
+        </div>
+        <div class="settings-row" role="group" aria-labelledby="columnsLabel">
+          <span id="columnsLabel" class="settings-row-label" data-i18n="view.columns">Columns</span>
+          <div class="segmented">
+            <button class="segment" type="button" data-reading="columns" data-value="1" aria-pressed="true" data-i18n="view.oneColumn">One</button>
+            <button class="segment" type="button" data-reading="columns" data-value="2" aria-pressed="false" data-i18n="view.twoColumns">Two</button>
+          </div>
+        </div>
+        <p class="settings-note" data-i18n="view.columnsNote">Two columns show in the paged view when the window is wide enough. Vertical text has one.</p>
       </div>
 
       <div class="settings-group" role="group" aria-labelledby="settingsPlacesLabel">

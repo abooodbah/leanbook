@@ -2,6 +2,7 @@
 
 #include <charconv>
 
+#include "core/Find.h"
 #include "core/Json.h"
 #include "core/Paths.h"
 
@@ -105,6 +106,14 @@ void Library::Close(unsigned tab) {
     if (activeTab_ == tab) {
         activeTab_ = 0;
     }
+}
+
+std::string Library::Find(unsigned tab, std::string_view query, unsigned id) {
+    const auto found = books_.find(tab);
+    if (found == books_.end()) {
+        return FindResultToJson(FindResult{}, id);
+    }
+    return FindResultToJson(FindInBook(*found->second.book, query), id);
 }
 
 ServedPart Library::Serve(std::string_view pathOnOrigin) {

@@ -29,6 +29,7 @@ export const files = [
   ["assets/reader.css", "reader.css"],
   ["assets/reader.js", "reader.js"],
   ["assets/text.js", "text.js"],
+  ["assets/find.js", "find.js"],
   font("ibm-plex-sans", "ibm-plex-sans-latin-400-normal.woff2"),
   font("ibm-plex-sans", "ibm-plex-sans-latin-500-normal.woff2"),
   font("ibm-plex-sans", "ibm-plex-sans-latin-600-normal.woff2"),

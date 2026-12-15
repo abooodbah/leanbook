@@ -8,6 +8,7 @@
     window.webkit.messageHandlers &&
     window.webkit.messageHandlers.leanbook;
   var Text = window.LeanBookText;
+  var Find = window.LeanBookFind;
   var systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
   var root = document.documentElement;
   var elements = {
@@ -23,10 +24,17 @@
     docScroller: document.getElementById("docScroller"),
     fileMeta: document.getElementById("fileMeta"),
     fileName: document.getElementById("fileName"),
+    findForm: document.getElementById("findForm"),
+    findInput: document.getElementById("findInput"),
+    findList: document.getElementById("findList"),
+    findResults: document.getElementById("findResults"),
+    findSummary: document.getElementById("findSummary"),
     liveStatus: document.getElementById("liveStatus"),
     nextChapter: document.getElementById("nextChapter"),
+    nextPage: document.getElementById("nextPage"),
     openButton: document.getElementById("openButton"),
     previousChapter: document.getElementById("previousChapter"),
+    previousPage: document.getElementById("previousPage"),
     readerPane: document.getElementById("readerPane"),
     settingsButton: document.getElementById("settingsButton"),
     settingsClose: document.getElementById("settingsClose"),
@@ -76,6 +84,14 @@
   };
   var reading = { textSize: "100", lineSpacing: "book", pageWidth: "medium", font: "book", view: "scroll", columns: "1" };
   var placeTimer = 0;
+
+  // The paged view (docs/SPEC.md section 7). The chapter is laid out in
+  // columns as tall as the page, and the frame shows one page at a time by
+  // scrolling its own document. Pages run left to right, right to left in
+  // a right-to-left chapter, and down in vertical text, which has one
+  // column. PAGE_GAP is the space between columns, hidden between pages.
+  var PAGE_GAP = 48;
+  var MIN_COLUMN = 280;
 
   // Messages to the host
 
@@ -133,6 +149,17 @@
     next(0);
   }
 
+  // Runs a step that may turn to another chapter, and waits for it.
+  function afterTurn(action) {
+    var before = book ? book.spineIndex : -1;
+    var loaded = book ? book.loadedUrl : "";
+    action();
+    if (book && (book.spineIndex !== before || book.loadedUrl !== loaded)) {
+      return waitForChapter();
+    }
+    return pause(250);
+  }
+
   function runTestAction(step) {
     var colon = step.indexOf(":");
     var name = colon < 0 ? step : step.slice(0, colon);
@@ -169,19 +196,73 @@
       case "lineSpacing":
       case "pageWidth":
       case "font":
+      case "view":
+      case "columns":
         setReading(name, value);
         return pause(400);
+      case "nextPage":
+      case "previousPage":
+        return afterTurn(name === "nextPage" ? nextPage : previousPage);
+      case "page":
+        releaseStart();
+        goToPage(value === "end" ? (book ? book.pages - 1 : 0) : Number(value));
+        savePlace();
+        return pause(200);
+      case "key":
+        // A key as the reader would press it in the chapter.
+        return afterTurn(function () {
+          var doc = frameDocument();
+          var target = doc && doc.body ? doc.body : elements.docScroller;
+          target.dispatchEvent(new target.ownerDocument.defaultView.KeyboardEvent("keydown", {
+            key: value === "Space" ? " " : value.replace(/^Shift\+/, "").replace("Space", " "),
+            shiftKey: /^Shift\+/.test(value), bubbles: true, cancelable: true
+          }));
+        });
+      case "wheel":
+        return afterTurn(function () {
+          elements.docScroller.dispatchEvent(new WheelEvent("wheel", {
+            deltaY: Number(value) * 100, bubbles: true, cancelable: true
+          }));
+        }).then(function () {
+          return pause(250);
+        });
+      case "click":
+        // The page buttons, or the margin of the page on one side.
+        return afterTurn(function () {
+          if (value === "nextPage" || value === "previousPage") {
+            elements[value].click();
+          } else {
+            var box = elements.chapterSheet.getBoundingClientRect();
+            elements.chapterSheet.dispatchEvent(new MouseEvent("click", {
+              clientX: value === "left" ? box.left + 4 : box.right - 4,
+              clientY: box.top + box.height / 2, bubbles: true, cancelable: true
+            }));
+          }
+        });
+      case "find":
+        elements.findInput.value = value;
+        runFind(value);
+        return waitForFind();
+      case "findResult":
+        return afterTurn(function () {
+          chooseResult(Number(value));
+        });
+      case "findNext":
+        return afterTurn(function () {
+          stepResult(1);
+        });
       case "clearPlaces":
         post({ type: "clearPlaces" });
         return pause(300);
       case "wait":
         return pause(Math.min(Number(value) || 0, 5000));
       case "mark":
-        // Notes the place and the first paragraph's size now, so the check
-        // can compare them after later steps.
+        // Notes the place, the first paragraph's size and the number of
+        // pages now, so the check can compare them after later steps.
         savePlace();
         root.dataset.markedPlace = book ? book.place : "";
         root.dataset.markedParagraphPx = String(paragraphSize());
+        root.dataset.markedPages = String(book && isPaged() ? book.pages : 0);
         return pause(0);
       default:
         return pause(0);
@@ -304,6 +385,10 @@
       "img,svg,video{max-width:100%;}img{height:auto;}" +
       "a{color:" + token("--link") + ";}" +
       "::selection{background:" + token("--selection") + ";}" +
+      // The result Find shows (showFindHit), in the system's colours under
+      // high contrast.
+      "::highlight(leanbook-find){background-color:" + token("--find-hit") + ";color:inherit;}" +
+      "@media (forced-colors:active){::highlight(leanbook-find){background-color:Mark;color:MarkText;}}" +
       readingCss();
     if (dark) {
       css +=
@@ -312,7 +397,30 @@
         "border-color:" + token("--border-strong") + "!important;text-shadow:none!important;}" +
         "a,a *{color:" + token("--link") + "!important;}";
     }
-    return css;
+    return css + pageCss();
+  }
+
+  function isPaged() {
+    return reading.view === "paged";
+  }
+
+  // The paged view's layout of a chapter: as wide and as tall as one page,
+  // with its columns, and pictures no taller than a page.
+  function pageCss() {
+    var box = book && book.pageBox;
+    if (!isPaged() || !box) {
+      return "";
+    }
+    // Both the count and the width: WebKit makes no columns for a count of
+    // 1 alone, and a column's width runs down the page in vertical text.
+    var across = book.vertical ? box.height : box.width;
+    var column = Math.floor((across - (box.columns - 1) * PAGE_GAP) / box.columns);
+    return "html{width:" + box.width + "px!important;height:" + box.height + "px!important;" +
+      "min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;" +
+      "margin:0!important;padding:0!important;overflow:hidden!important;" +
+      "column-count:" + box.columns + "!important;column-width:" + column + "px!important;" +
+      "column-gap:" + PAGE_GAP + "px!important;column-fill:auto!important;}" +
+      "img,svg,video{max-height:" + box.height + "px!important;object-fit:contain;break-inside:avoid;}";
   }
 
   // The text options over the book's own styles. The text size scales the
@@ -380,7 +488,15 @@
     if (!doc) {
       return;
     }
+    if (isPaged()) {
+      sizePages(doc);
+      return;
+    }
     var frame = elements.chapterFrame;
+    book.pageBox = null;
+    if (doc.defaultView.scrollX || doc.defaultView.scrollY) {
+      doc.defaultView.scrollTo(0, 0);
+    }
     if (book.vertical) {
       // Vertical text starts at the right, and so does the view: the reading
       // area is right to left for a vertical chapter (reader.css), so a
@@ -420,8 +536,95 @@
     }
   }
 
+  // The page: the sheet's inner size, and two columns where they fit.
+  function measurePageBox() {
+    var sheet = elements.chapterSheet;
+    var style = window.getComputedStyle(sheet);
+    var width = Math.max(120, Math.floor(sheet.clientWidth - parseFloat(style.paddingLeft) -
+      parseFloat(style.paddingRight)));
+    var height = Math.max(120, Math.floor(sheet.clientHeight - parseFloat(style.paddingTop) -
+      parseFloat(style.paddingBottom)));
+    var columns = !book.vertical && reading.columns === "2" && width >= 2 * MIN_COLUMN + PAGE_GAP ? 2 : 1;
+    return { width: width, height: height, columns: columns };
+  }
+
+  function sizePages(doc) {
+    var frame = elements.chapterFrame;
+    var box = measurePageBox();
+    var old = book.pageBox;
+    book.pageBox = box;
+    frame.style.width = box.width + "px";
+    frame.style.height = box.height + "px";
+    if (!old || old.width !== box.width || old.height !== box.height || old.columns !== box.columns) {
+      var style = doc.getElementById("leanbook-reader-style");
+      if (style) {
+        style.textContent = chapterCss();
+      }
+    }
+    var html = doc.documentElement;
+    book.pageRtl = !book.vertical && doc.defaultView.getComputedStyle(html).direction === "rtl";
+    book.pageStep = (book.vertical ? box.height : box.width) + PAGE_GAP;
+    var extent = book.vertical ? html.scrollHeight : html.scrollWidth;
+    book.pages = Math.max(1, Math.ceil((extent + PAGE_GAP - 2) / book.pageStep));
+    elements.readerPane.dataset.columnsShown = String(box.columns);
+    elements.readerPane.dataset.pageStep = String(book.pageStep);
+    if (book.hold) {
+      applyHold();
+    } else {
+      goToPage(book.page);
+    }
+  }
+
+  // Shows a page of the chapter, from 0, in the paged view.
+  function goToPage(page) {
+    var doc = frameDocument();
+    if (!book || !doc || !isPaged() || !book.pageStep) {
+      return;
+    }
+    book.page = Math.max(0, Math.min(book.pages - 1, Math.floor(page) || 0));
+    var offset = book.page * book.pageStep;
+    if (book.vertical) {
+      doc.defaultView.scrollTo(0, offset);
+    } else {
+      doc.defaultView.scrollTo(book.pageRtl ? -offset : offset, 0);
+    }
+    updatePageControls();
+  }
+
+  // The page a box of the chapter (in the frame's view) is on.
+  function pageOfBox(rect) {
+    var view = frameDocument().defaultView;
+    if (book.vertical) {
+      return Math.floor(((rect.top + rect.bottom) / 2 + view.scrollY) / book.pageStep);
+    }
+    var middle = (rect.left + rect.right) / 2 + view.scrollX;
+    return Math.floor((book.pageRtl ? book.pageBox.width - middle : middle) / book.pageStep);
+  }
+
+  // A page moved by something other than a page turn, such as focus or a
+  // selection, settles on the page it moved to.
+  function onFrameScroll() {
+    var doc = frameDocument();
+    if (!book || !doc || !isPaged() || !book.pageStep) {
+      return;
+    }
+    var view = doc.defaultView;
+    var offset = book.vertical ? view.scrollY : Math.abs(view.scrollX);
+    var page = Math.round(offset / book.pageStep);
+    if (page !== book.page || Math.abs(offset - page * book.pageStep) > 1) {
+      goToPage(page);
+      if (!book.hold) {
+        savePlaceSoon();
+      }
+    }
+  }
+
   // Brings an element of the chapter into view, in the scroller.
   function scrollToElement(element) {
+    if (isPaged()) {
+      goToPage(pageOfBox(element.getBoundingClientRect()));
+      return;
+    }
     var scroller = elements.docScroller;
     var frameBox = elements.chapterFrame.getBoundingClientRect();
     var scrollerBox = scroller.getBoundingClientRect();
@@ -435,9 +638,24 @@
 
   function scrollToStart() {
     var scroller = elements.docScroller;
+    if (isPaged()) {
+      goToPage(0);
+      return;
+    }
     scroller.scrollTop = 0;
     // Vertical writing starts at the right, where the view's offset is 0.
     scroller.scrollLeft = 0;
+  }
+
+  function scrollToEnd() {
+    var scroller = elements.docScroller;
+    if (isPaged()) {
+      goToPage(book.pages - 1);
+    } else if (book.vertical) {
+      scroller.scrollLeft = -(scroller.scrollWidth - scroller.clientWidth);
+    } else {
+      scroller.scrollTop = scroller.scrollHeight;
+    }
   }
 
   function findFragment(doc, fragment) {
@@ -504,11 +722,20 @@
   // The first character in view: below the top of the view, or for vertical
   // text left of its right edge.
   function firstVisibleText(doc) {
-    var region = visibleRegion();
-    var vertical = book.vertical;
-    var inView = function (box) {
-      return vertical ? box.left < region.right - 1 : box.bottom > region.top + 1;
-    };
+    var inView;
+    if (isPaged() && book.pageBox) {
+      // The page is the frame's view; earlier pages are before its edge.
+      var width = book.pageBox.width;
+      inView = book.vertical ? function (box) { return box.bottom > 1; }
+        : book.pageRtl ? function (box) { return box.left < width - 1; }
+          : function (box) { return box.right > 1; };
+    } else {
+      var region = visibleRegion();
+      var vertical = book.vertical;
+      inView = function (box) {
+        return vertical ? box.left < region.right - 1 : box.bottom > region.top + 1;
+      };
+    }
     var walker = textWalker(doc, doc.body, true);
     for (var node = walker.nextNode(); node; node = walker.nextNode()) {
       var range = doc.createRange();
@@ -601,11 +828,16 @@
       remaining -= node.data.length;
     }
     box = box || element.getBoundingClientRect();
+    if (isPaged()) {
+      goToPage(pageOfBox(box));
+      return;
+    }
     var region = visibleRegion();
+    var lead = book.hold === place ? book.holdLead || 0 : 0;
     if (book.vertical) {
-      elements.docScroller.scrollLeft += box.right - region.right;
+      elements.docScroller.scrollLeft += box.right - region.right + lead;
     } else {
-      elements.docScroller.scrollTop += box.top - region.top;
+      elements.docScroller.scrollTop += box.top - region.top - lead;
     }
   }
 
@@ -622,7 +854,7 @@
     if (!book || !frameDocument()) {
       return;
     }
-    var place = book.hold && book.hold !== "start" ? book.hold : currentPlace();
+    var place = book.hold && book.hold.indexOf("v1;") === 0 ? book.hold : currentPlace();
     if (!place) {
       return;
     }
@@ -703,28 +935,10 @@
     }
   }
 
-  // The chapter frame does not scroll; keys pressed in it scroll the reader.
+  // The chapter frame does not scroll; keys pressed in it turn pages or
+  // scroll the reader, by the shortcut table.
   function onChapterKey(event) {
-    if (runShortcut(event)) {
-      return;
-    }
-    if (event.ctrlKey || event.altKey || event.metaKey) {
-      return;
-    }
-    var scroller = elements.docScroller;
-    var page = scroller.clientHeight * 0.9;
-    var line = 48;
-    var moves = { PageDown: page, PageUp: -page, ArrowDown: line, ArrowUp: -line, " ": event.shiftKey ? -page : page };
-    if (Object.prototype.hasOwnProperty.call(moves, event.key)) {
-      event.preventDefault();
-      scroller.scrollBy({ top: moves[event.key] });
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      scrollToStart();
-    } else if (event.key === "End") {
-      event.preventDefault();
-      scroller.scrollTop = scroller.scrollHeight;
-    }
+    runShortcut(event);
   }
 
   function onChapterLoaded() {
@@ -768,6 +982,8 @@
       event.preventDefault();
     }, true);
     doc.addEventListener("keydown", onChapterKey);
+    doc.addEventListener("wheel", onPagedWheel, { passive: false });
+    doc.defaultView.addEventListener("scroll", onFrameScroll);
     ["wheel", "keydown", "pointerdown", "touchstart"].forEach(function (type) {
       doc.addEventListener(type, releaseStart, { capture: true, passive: true });
     });
@@ -783,11 +999,14 @@
     if (target) {
       scrollToElement(target);
     } else if (book.pendingScroll) {
-      elements.docScroller.scrollTop = book.pendingScroll.top;
-      elements.docScroller.scrollLeft = book.pendingScroll.left;
+      restoreScroll(book.pendingScroll);
     } else if (place && place.spine === book.spineIndex) {
       // A remembered place, held while fonts and pictures arrive.
       setHold(book.pendingPlace);
+      applyHold();
+    } else if (book.pendingEnd) {
+      // The previous page from a chapter's first: the last page of this one.
+      setHold("end");
       applyHold();
     } else {
       setHold("start");
@@ -795,6 +1014,12 @@
     }
     book.pendingScroll = null;
     book.pendingPlace = "";
+    book.pendingEnd = false;
+    if (book.pendingFind) {
+      var hit = book.pendingFind;
+      book.pendingFind = null;
+      showFindHit(hit);
+    }
     savePlace();
     resolveChapterWaiters();
     elements.docScroller.setAttribute("aria-busy", "false");
@@ -816,6 +1041,8 @@
     }
     if (book.hold === "start") {
       scrollToStart();
+    } else if (book.hold === "end") {
+      scrollToEnd();
     } else {
       scrollToPlace(book.hold);
     }
@@ -823,9 +1050,11 @@
 
   // The hold is shown on the reader for the smoke probe, so a test that
   // finds the view moved can tell whether the hold had ended.
-  function setHold(hold) {
+  // lead is space in pixels left above a held place in the scrolling view.
+  function setHold(hold, lead) {
     if (book) {
       book.hold = hold;
+      book.holdLead = hold ? lead || 0 : 0;
       elements.readerPane.dataset.hold = hold || "";
     }
   }
@@ -839,6 +1068,9 @@
 
   function isAtStart() {
     var scroller = elements.docScroller;
+    if (isPaged()) {
+      return !book || book.page === 0;
+    }
     if (book && book.vertical) {
       return scroller.scrollLeft >= -2;
     }
@@ -952,14 +1184,33 @@
     return -1;
   }
 
+  // The page buttons and the position: shown in the paged view only.
+  function updatePageControls() {
+    if (!book) {
+      return;
+    }
+    var paged = isPaged();
+    var index = book.spineIndex;
+    elements.previousPage.hidden = !paged;
+    elements.nextPage.hidden = !paged;
+    elements.previousPage.disabled = book.page <= 0 && neighbour(index, -1) < 0;
+    elements.nextPage.disabled = book.page >= book.pages - 1 && neighbour(index, 1) < 0;
+    var values = { current: index + 1, total: book.report.spine.length, page: book.page + 1, pages: book.pages };
+    elements.chapterPosition.textContent = t(paged ? "page.position" : "chapter.position", values);
+    if (paged) {
+      elements.readerPane.dataset.page = String(book.page);
+      elements.readerPane.dataset.pages = String(book.pages);
+    } else {
+      delete elements.readerPane.dataset.page;
+      delete elements.readerPane.dataset.pages;
+    }
+  }
+
   function updateChapterControls() {
     var index = book.spineIndex;
     elements.previousChapter.disabled = neighbour(index, -1) < 0;
     elements.nextChapter.disabled = neighbour(index, 1) < 0;
-    elements.chapterPosition.textContent = t("chapter.position", {
-      current: index + 1,
-      total: book.report.spine.length
-    });
+    updatePageControls();
     var current = null;
     elements.contentsList.querySelectorAll("a[data-spine]").forEach(function (link) {
       if (Number(link.dataset.spine) === index && !current) {
@@ -991,11 +1242,11 @@
       if (element) {
         scrollToElement(element);
       } else if (scroll) {
-        elements.docScroller.scrollTop = scroll.top;
-        elements.docScroller.scrollLeft = scroll.left;
+        restoreScroll(scroll);
       } else {
         scrollToStart();
       }
+      savePlaceSoon();
       return;
     }
     hideChapterNote();
@@ -1013,6 +1264,7 @@
     }
     book.pendingFragment = fragment || "";
     book.pendingScroll = scroll || null;
+    book.page = 0;
     book.loadedUrl = new URL(book.base + encodePath(book.report.spine[index].path), window.location.href).href;
     elements.docScroller.setAttribute("aria-busy", "true");
     elements.chapterFrame.src = book.loadedUrl;
@@ -1026,6 +1278,133 @@
       }
     }
   }
+
+  // Pages: the next and previous page in the paged view, crossing into the
+  // next or previous chapter at either end; a screen in the scrolling view.
+  function bookRightToLeft() {
+    return !!book && (book.vertical || book.pageRtl || book.report.direction === "rtl");
+  }
+
+  function scrollView(direction, amount) {
+    var scroller = elements.docScroller;
+    if (book.vertical) {
+      scroller.scrollBy({ left: -direction * (amount || scroller.clientWidth * 0.9) });
+    } else {
+      scroller.scrollBy({ top: direction * (amount || scroller.clientHeight * 0.9) });
+    }
+  }
+
+  function nextPage() {
+    if (!book) {
+      return;
+    }
+    releaseStart();
+    if (!isPaged()) {
+      scrollView(1);
+    } else if (book.page < book.pages - 1) {
+      goToPage(book.page + 1);
+      savePlaceSoon();
+    } else {
+      nextChapter();
+    }
+  }
+
+  function previousPage() {
+    if (!book) {
+      return;
+    }
+    releaseStart();
+    if (!isPaged()) {
+      scrollView(-1);
+    } else if (book.page > 0) {
+      goToPage(book.page - 1);
+      savePlaceSoon();
+    } else {
+      var previous = neighbour(book.spineIndex, -1);
+      if (previous >= 0) {
+        book.pendingEnd = true;
+        showChapter(previous, "", null, "previous");
+      }
+    }
+  }
+
+  function lineStep(direction) {
+    if (!book) {
+      return;
+    }
+    releaseStart();
+    if (isPaged()) {
+      (direction > 0 ? nextPage : previousPage)();
+    } else {
+      scrollView(direction, 48);
+    }
+  }
+
+  // Left and Right follow the page: in a right-to-left or vertical book the
+  // next page is on the left.
+  function sidewaysStep(toRight) {
+    if (!book) {
+      return;
+    }
+    var forward = bookRightToLeft() ? !toRight : toRight;
+    if (isPaged()) {
+      (forward ? nextPage : previousPage)();
+    } else {
+      releaseStart();
+      scrollView(forward ? 1 : -1, 48);
+    }
+  }
+
+  function chapterEdge(end) {
+    if (!book) {
+      return;
+    }
+    releaseStart();
+    if (end) {
+      scrollToEnd();
+    } else {
+      scrollToStart();
+    }
+    savePlaceSoon();
+  }
+
+  // The wheel turns one page per movement in the paged view.
+  var wheel = { total: 0, locked: false, timer: 0 };
+
+  function onPagedWheel(event) {
+    if (!book || !isPaged() || event.ctrlKey) {
+      return;
+    }
+    event.preventDefault();
+    window.clearTimeout(wheel.timer);
+    wheel.timer = window.setTimeout(function () {
+      wheel.locked = false;
+      wheel.total = 0;
+    }, 200);
+    if (wheel.locked) {
+      return;
+    }
+    var scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
+    var sideways = Math.abs(event.deltaX) > Math.abs(event.deltaY);
+    wheel.total += (sideways ? event.deltaX * (bookRightToLeft() ? -1 : 1) : event.deltaY) * scale;
+    if (Math.abs(wheel.total) >= 40) {
+      wheel.locked = true;
+      (wheel.total > 0 ? nextPage : previousPage)();
+      wheel.total = 0;
+    }
+  }
+
+  elements.docScroller.addEventListener("wheel", onPagedWheel, { passive: false });
+  elements.nextPage.addEventListener("click", nextPage);
+  elements.previousPage.addEventListener("click", previousPage);
+  // A click in the page's margin turns the page that way.
+  elements.chapterSheet.addEventListener("click", function (event) {
+    if (!book || !isPaged() || event.target !== elements.chapterSheet) {
+      return;
+    }
+    var box = elements.chapterSheet.getBoundingClientRect();
+    sidewaysStep(event.clientX > box.left + box.width / 2);
+  });
 
   function previousChapter() {
     if (book) {
@@ -1045,7 +1424,8 @@
     book.history.push({
       spine: book.spineIndex,
       top: elements.docScroller.scrollTop,
-      left: elements.docScroller.scrollLeft
+      left: elements.docScroller.scrollLeft,
+      place: currentPlace()
     });
     if (book.history.length > 100) {
       book.history.shift();
@@ -1057,7 +1437,21 @@
       return;
     }
     var place = book.history.pop();
-    showChapter(place.spine, "", { top: place.top, left: place.left }, "back");
+    showChapter(place.spine, "", { top: place.top, left: place.left, place: place.place }, "back");
+  }
+
+  // Back to a place in the history: the scroll offsets in the scrolling
+  // view, the place itself in the paged view.
+  function restoreScroll(scroll) {
+    if (isPaged()) {
+      if (scroll.place) {
+        setHold(scroll.place);
+        applyHold();
+      }
+      return;
+    }
+    elements.docScroller.scrollTop = scroll.top;
+    elements.docScroller.scrollLeft = scroll.left;
   }
 
   function onBackButton(event) {
@@ -1101,11 +1495,14 @@
     });
     holdPlace();
     elements.readerPane.dataset.pageWidth = reading.pageWidth;
+    elements.readerPane.dataset.view = reading.view;
+    elements.readerPane.dataset.columns = reading.columns;
     Object.keys(READING_CHOICES).forEach(function (name) {
       root.dataset["reading" + name.charAt(0).toUpperCase() + name.slice(1)] = reading[name];
     });
     updateReadingControls();
     styleChapter();
+    updatePageControls();
   }
 
   function setReading(name, value) {
@@ -1158,6 +1555,231 @@
   elements.clearPlaces.addEventListener("click", function () {
     post({ type: "clearPlaces" });
   });
+
+  // Find across the book (docs/SPEC.md section 10). The host's core finds
+  // every match; the reader lists them under their chapters and finds the
+  // chosen one again in the chapter it shows (assets/find.js).
+
+  var finding = { id: 0, query: "", results: [], current: -1, started: 0, waiters: [] };
+
+  function runFind(query) {
+    if (!book) {
+      return;
+    }
+    if (!Find.foldQuery(query)) {
+      clearFind();
+      return;
+    }
+    if (query === finding.query && finding.results.length) {
+      stepResult(1);
+      return;
+    }
+    finding.id += 1;
+    finding.query = query;
+    finding.results = [];
+    finding.current = -1;
+    finding.started = window.performance.now();
+    elements.findList.replaceChildren();
+    elements.findSummary.textContent = t("find.searching");
+    elements.findResults.hidden = false;
+    elements.contentsList.hidden = true;
+    post({ type: "find", tab: book.tab, query: query, id: finding.id });
+  }
+
+  function clearFind() {
+    var doc = frameDocument();
+    if (doc && doc.defaultView.CSS && doc.defaultView.CSS.highlights) {
+      doc.defaultView.CSS.highlights.delete("leanbook-find");
+    }
+    finding.id += 1;
+    finding.query = "";
+    finding.results = [];
+    finding.current = -1;
+    elements.findList.replaceChildren();
+    elements.findSummary.textContent = "";
+    elements.findResults.hidden = true;
+    elements.contentsList.hidden = false;
+    delete root.dataset.findResults;
+    delete root.dataset.findChapters;
+    resolveFindWaiters();
+  }
+
+  function waitForFind() {
+    return new Promise(function (resolve) {
+      finding.waiters.push(resolve);
+      window.setTimeout(resolve, 15000);
+    });
+  }
+
+  function resolveFindWaiters() {
+    var waiting = finding.waiters;
+    finding.waiters = [];
+    waiting.forEach(function (resolve) {
+      resolve();
+    });
+  }
+
+  function showFindResults(message) {
+    if (!book || message.id !== finding.id) {
+      return;
+    }
+    root.dataset.findMs = String(Math.round(window.performance.now() - finding.started));
+    finding.results = Array.isArray(message.results) ? message.results : [];
+    var count = finding.results.length;
+    var chapters = Number(message.chapters) || 0;
+    root.dataset.findResults = String(count);
+    root.dataset.findChapters = String(chapters);
+    var summary = count === 0 ? t("find.none") : t("find.summary", {
+      results: count === 1 ? t("find.oneResult") : t("find.results", { count: count }),
+      chapters: chapters === 1 ? t("find.oneChapter") : t("find.chapters", { count: chapters })
+    });
+    if (message.truncated) {
+      summary += " " + t("find.truncated", { count: count });
+    }
+    elements.findSummary.textContent = summary;
+    // Each match under its chapter's name. The text is the book's, so it is
+    // only ever set as text.
+    var fragment = document.createDocumentFragment();
+    var group = null;
+    var spine = -1;
+    finding.results.forEach(function (hit, index) {
+      if (hit.spine !== spine || !group) {
+        spine = hit.spine;
+        var chapter = document.createElement("li");
+        chapter.className = "find-chapter";
+        var name = document.createElement("span");
+        name.className = "find-chapter-name";
+        name.id = "findChapter" + index;
+        name.textContent = chapterName(hit.spine);
+        group = document.createElement("ol");
+        group.setAttribute("aria-labelledby", name.id);
+        chapter.append(name, group);
+        fragment.appendChild(chapter);
+      }
+      var item = document.createElement("li");
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "find-hit";
+      button.dataset.index = String(index);
+      var mark = document.createElement("mark");
+      mark.textContent = String(hit.match || "");
+      button.append(document.createTextNode(String(hit.before || "")), mark,
+        document.createTextNode(String(hit.after || "")));
+      item.appendChild(button);
+      group.appendChild(item);
+    });
+    elements.findList.replaceChildren(fragment);
+    announce(summary);
+    resolveFindWaiters();
+  }
+
+  // Shows result number `index`, in its chapter, selected.
+  function chooseResult(index) {
+    var hit = finding.results[index];
+    if (!book || !hit || !(hit.spine >= 0 && hit.spine < book.report.spine.length)) {
+      return;
+    }
+    finding.current = index;
+    elements.findList.querySelectorAll(".find-hit").forEach(function (button) {
+      if (Number(button.dataset.index) === index) {
+        button.setAttribute("aria-current", "true");
+        if (button.scrollIntoView) {
+          button.scrollIntoView({ block: "nearest" });
+        }
+      } else {
+        button.removeAttribute("aria-current");
+      }
+    });
+    var target = { query: finding.query, ordinal: Number(hit.ordinal) || 0, spine: hit.spine };
+    root.dataset.findSpine = String(hit.spine);
+    rememberPlace();
+    if (hit.spine === book.spineIndex && frameDocument()) {
+      showFindHit(target);
+    } else {
+      book.pendingFind = target;
+      showChapter(hit.spine, "", null, "find");
+    }
+  }
+
+  function stepResult(step) {
+    var count = finding.results.length;
+    if (count) {
+      chooseResult(finding.current < 0 ? (step > 0 ? 0 : count - 1) : (finding.current + step + count) % count);
+    }
+  }
+
+  // Finds the match again in the chapter shown, selects it and holds the
+  // view on it.
+  function showFindHit(target) {
+    var doc = frameDocument();
+    if (!doc || !doc.body || target.spine !== book.spineIndex) {
+      return;
+    }
+    var nodes = [];
+    var walker = textWalker(doc, doc.body, false);
+    for (var node = walker.nextNode(); node; node = walker.nextNode()) {
+      nodes.push(node);
+    }
+    var range = Find.locate(nodes, target.query, target.ordinal);
+    root.dataset.findShown = range ? "1" : "0";
+    if (!range) {
+      showStatus(t("find.notShown"), "warning");
+      return;
+    }
+    // Selected, so it can be copied, and highlighted, since a selection in
+    // a frame without the focus may not show.
+    var selection = doc.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    var view = doc.defaultView;
+    if (view.CSS && view.CSS.highlights && view.Highlight) {
+      view.CSS.highlights.set("leanbook-find", new view.Highlight(range));
+    }
+    var element = range.startContainer.parentElement;
+    var path = element ? elementPath(doc.body, element) : null;
+    if (path !== null) {
+      // A third of the view is left above the result in the scrolling view.
+      var scroller = elements.docScroller;
+      var lead = Math.round((book.vertical ? scroller.clientWidth : scroller.clientHeight) / 3);
+      var offset = textOffset(doc, element, range.startContainer, range.startOffset);
+      setHold("v1;" + book.spineIndex + ";" + path + ";" + offset, lead);
+      applyHold();
+    }
+    savePlace();
+  }
+
+  elements.findForm.addEventListener("submit", function (event) {
+    event.preventDefault();
+    runFind(elements.findInput.value);
+  });
+  elements.findInput.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && (elements.findInput.value || finding.query)) {
+      event.preventDefault();
+      event.stopPropagation();
+      elements.findInput.value = "";
+      clearFind();
+    }
+  });
+  elements.findInput.addEventListener("input", function () {
+    if (!elements.findInput.value) {
+      clearFind();
+    }
+  });
+  elements.findList.addEventListener("click", function (event) {
+    var button = event.target.closest ? event.target.closest(".find-hit") : null;
+    if (button) {
+      chooseResult(Number(button.dataset.index));
+    }
+  });
+
+  function focusFind() {
+    if (!book) {
+      return;
+    }
+    setContentsShown(true);
+    elements.findInput.focus();
+    elements.findInput.select();
+  }
 
   // Contents
 
@@ -1262,6 +1884,8 @@
     }
     leaveBook();
     book = entry;
+    elements.findInput.value = "";
+    clearFind();
     post({ type: "activate", tab: entry.tab });
     showBookChrome();
     renderTabs();
@@ -1301,6 +1925,13 @@
       pendingPlace: parsePlace(message.place) ? String(message.place) : "",
       place: "",
       hold: null,
+      page: 0,
+      pages: 1,
+      pageBox: null,
+      pageStep: 0,
+      pageRtl: false,
+      pendingEnd: false,
+      pendingFind: null,
       baseFontPx: 0,
       vertical: false,
       history: [],
@@ -1519,6 +2150,25 @@
   // key handler runs exactly this table, so the list never names a key that
   // does nothing (tests/reader/shortcuts.test.mjs).
 
+  // Keys that move through the book act when the book has the focus: the
+  // chapter, the reading area, or nothing at all.
+  function isBookKey(event) {
+    var target = event.target;
+    if (!book || event.ctrlKey || event.altKey || event.metaKey) {
+      return false;
+    }
+    if (target && target.ownerDocument && target.ownerDocument !== document) {
+      return true;
+    }
+    return target === elements.docScroller || target === document.body || target === root || !target;
+  }
+
+  function bookKey(key, shift) {
+    return function (event) {
+      return event.key === key && !!event.shiftKey === !!shift && isBookKey(event);
+    };
+  }
+
   var SHORTCUTS = [
     { keys: "Ctrl+O", label: "shortcut.open", group: "shortcut.group.general",
       matches: function (event) { return event.ctrlKey && !event.shiftKey && !event.altKey && event.code === "KeyO"; },
@@ -1541,6 +2191,37 @@
     { keys: "Alt+Left", label: "shortcut.back", group: "shortcut.group.reading",
       matches: function (event) { return event.altKey && !event.ctrlKey && !event.shiftKey && event.key === "ArrowLeft"; },
       run: goBack },
+    { keys: "Page Down", label: "shortcut.nextPage", group: "shortcut.group.pages",
+      matches: bookKey("PageDown"), run: nextPage },
+    { keys: "Space", label: "shortcut.nextPage", group: "shortcut.group.pages",
+      matches: bookKey(" "), run: nextPage },
+    { keys: "Page Up", label: "shortcut.previousPage", group: "shortcut.group.pages",
+      matches: bookKey("PageUp"), run: previousPage },
+    { keys: "Shift+Space", label: "shortcut.previousPage", group: "shortcut.group.pages",
+      matches: bookKey(" ", true), run: previousPage },
+    { keys: "Down", label: "shortcut.lineDown", group: "shortcut.group.pages",
+      matches: bookKey("ArrowDown"), run: function () { lineStep(1); } },
+    { keys: "Up", label: "shortcut.lineUp", group: "shortcut.group.pages",
+      matches: bookKey("ArrowUp"), run: function () { lineStep(-1); } },
+    { keys: "Right", label: "shortcut.pageRight", group: "shortcut.group.pages",
+      matches: function (event) { return bookKey("ArrowRight")(event) && (isPaged() || book.vertical); },
+      run: function () { sidewaysStep(true); } },
+    { keys: "Left", label: "shortcut.pageLeft", group: "shortcut.group.pages",
+      matches: function (event) { return bookKey("ArrowLeft")(event) && (isPaged() || book.vertical); },
+      run: function () { sidewaysStep(false); } },
+    { keys: "Home", label: "shortcut.chapterStart", group: "shortcut.group.pages",
+      matches: bookKey("Home"), run: function () { chapterEdge(false); } },
+    { keys: "End", label: "shortcut.chapterEnd", group: "shortcut.group.pages",
+      matches: bookKey("End"), run: function () { chapterEdge(true); } },
+    { keys: "Ctrl+F", label: "shortcut.find", group: "shortcut.group.find",
+      matches: function (event) { return event.ctrlKey && !event.shiftKey && !event.altKey && event.code === "KeyF"; },
+      run: focusFind },
+    { keys: "F3", label: "shortcut.nextResult", group: "shortcut.group.find",
+      matches: function (event) { return event.key === "F3" && !event.shiftKey && !event.ctrlKey && !event.altKey; },
+      run: function () { stepResult(1); } },
+    { keys: "Shift+F3", label: "shortcut.previousResult", group: "shortcut.group.find",
+      matches: function (event) { return event.key === "F3" && event.shiftKey && !event.ctrlKey && !event.altKey; },
+      run: function () { stepResult(-1); } },
     { keys: "Ctrl++", label: "shortcut.largerText", group: "shortcut.group.text",
       matches: function (event) { return event.ctrlKey && !event.altKey && (event.key === "+" || event.key === "=" || event.code === "NumpadAdd"); },
       run: function () { stepTextSize(1); } },
@@ -1703,6 +2384,9 @@
         break;
       case "reading":
         applyReading(message);
+        break;
+      case "findResults":
+        showFindResults(message);
         break;
       case "placesCleared":
         showStatus(t("places.cleared"), "info");
