@@ -238,11 +238,21 @@
       // start.
       var scroller = elements.docScroller;
       var fromRight = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
+      // The width first, so a horizontal scrollbar takes its height before
+      // the frame's height is fitted to what is left. The page must not
+      // scroll up and down: on Windows a vertical scrollbar would take width
+      // from the view after it was placed at the right edge.
+      frame.style.width = Math.ceil(doc.documentElement.scrollWidth) + "px";
       var sheet = window.getComputedStyle(frame.parentElement);
       var padding = parseFloat(sheet.paddingTop) + parseFloat(sheet.paddingBottom);
       var height = Math.max(240, scroller.clientHeight - padding -
         elements.chapterNav.offsetHeight - 48);
       frame.style.height = height + "px";
+      var overflow = scroller.scrollHeight - scroller.clientHeight;
+      if (overflow > 0) {
+        frame.style.height = Math.max(240, height - overflow) + "px";
+      }
+      // The height sets how many columns the text needs.
       frame.style.width = Math.ceil(doc.documentElement.scrollWidth) + "px";
       scroller.scrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth - fromRight);
     } else {

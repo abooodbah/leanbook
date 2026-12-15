@@ -1038,6 +1038,11 @@ body {
   background: transparent;
 }
 
+/* A vertical chapter is as tall as the view and scrolls sideways only. */
+.reader[data-vertical] .doc-scroller {
+  overflow-y: hidden;
+}
+
 .reader[data-vertical] .chapter-nav,
 .reader[data-vertical] .chapter-note {
   position: sticky;
