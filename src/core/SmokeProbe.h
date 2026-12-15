@@ -44,8 +44,16 @@ var result = {
   offOrigin: offOrigin(window) + (doc && doc.defaultView ? offOrigin(doc.defaultView) : 0),
   csp: window.__leanbookCspViolations || 0,
   frameText: 0, media: 0, frameScript: 0, heard: 0, scripts: 0, handlers: 0, active: 0, frameTitle: "", broken: 0, external: 0,
-  contents: document.querySelectorAll("#contentsList a").length
+  contents: document.querySelectorAll("#contentsList a").length,
+  atStart: 0
 };
+var scroller = document.getElementById("docScroller");
+if (scroller) {
+  // A chapter opens at its start: the top, or the right edge for vertical text.
+  var vertical = (document.getElementById("readerPane") || root).hasAttribute("data-vertical");
+  var maxLeft = scroller.scrollWidth - scroller.clientWidth;
+  result.atStart = (vertical ? scroller.scrollLeft >= maxLeft - 2 : scroller.scrollTop <= 2) ? 1 : 0;
+}
 if (doc && doc.body) {
   result.frameText = doc.body.textContent.trim().length;
   result.media = doc.querySelectorAll("img,svg").length;

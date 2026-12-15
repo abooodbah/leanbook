@@ -81,14 +81,14 @@ endif()
 if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   set(LEANBOOK_BOOK_CASES
-    "small|--book|small|--require|contents=4"
+    "small|--book|small|--require|contents=4|--require|atStart=1"
     "hostile|--book|hostile|--hostile|--require|frameTitle=Mischief|--require|external=1"
     "broken-chapter|--book|broken-chapter|--require|broken=1"
     "drm|--book|drm|--expect|error"
     "zip-bomb|--book|zip-bomb|--expect|error"
     "epub2-ncx|--book|epub2-ncx|--require|contents=3"
     "arabic-rtl|--book|arabic-rtl|--require|contents=3"
-    "japanese-vertical|--book|japanese-vertical|--require|contents=3"
+    "japanese-vertical|--book|japanese-vertical|--require|contents=3|--require|atStart=1"
     "paths|--book|paths|--require|contents=2"
     "fixed-layout|--book|fixed-layout|--require|media=1")
 endif()

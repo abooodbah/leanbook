@@ -232,12 +232,19 @@
     }
     var frame = elements.chapterFrame;
     if (book.vertical) {
+      // Vertical text starts at the right. When the chapter grows wider (as
+      // its fonts arrive), the view keeps its distance from the right edge,
+      // so the reader stays where they were instead of sliding away from the
+      // start.
+      var scroller = elements.docScroller;
+      var fromRight = scroller.scrollWidth - scroller.clientWidth - scroller.scrollLeft;
       var sheet = window.getComputedStyle(frame.parentElement);
       var padding = parseFloat(sheet.paddingTop) + parseFloat(sheet.paddingBottom);
-      var height = Math.max(240, elements.docScroller.clientHeight - padding -
+      var height = Math.max(240, scroller.clientHeight - padding -
         elements.chapterNav.offsetHeight - 48);
       frame.style.height = height + "px";
       frame.style.width = Math.ceil(doc.documentElement.scrollWidth) + "px";
+      scroller.scrollLeft = Math.max(0, scroller.scrollWidth - scroller.clientWidth - fromRight);
     } else {
       frame.style.width = "";
       var rect = doc.documentElement.getBoundingClientRect();
