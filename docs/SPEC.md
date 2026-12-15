@@ -48,11 +48,24 @@ accounts.
   itself, and answers anything else with 403 without contacting the network.
   Navigation away from the reader page is cancelled; new windows, downloads
   and permission requests are refused.
-- **Linux** registers the `leanbook` scheme, installs a WebKit content filter
-  that blocks every URL that is not `leanbook:` (or `about:blank`), points the
-  network session's proxy at a closed local port as a second barrier, refuses
-  navigation away from the reader page, new windows, downloads and permission
-  requests.
+- **Linux** registers the `leanbook` scheme and loads a request guard into
+  every WebKit web process: a web process extension that stops each request
+  a page makes unless it is for `leanbook://app/`, a blob of that origin,
+  `data:` or `about:`, before the request is sent, and tells the window about
+  each one it stops. The guard is `libleanbook-request-guard.so` in
+  `lib/leanbook/web-process-extension/`, found at a path the build fixes
+  relative to the program (`../lib/leanbook/web-process-extension` from
+  `bin/leanbook`), never from the environment or a search path; that folder
+  holds nothing else. The window serves no request until a web process has
+  said that the guard runs in it. If the guard file is missing the window
+  refuses at once; if the guard has not said it runs within 15 seconds the
+  window refuses everything it held. Either way it says so, and no page
+  loads. The network session's proxy points at a closed local port as a
+  second barrier. Navigation away from the reader page, new windows,
+  downloads and permission requests are refused. WebSockets do not pass the
+  guard; both page policies refuse them (`connect-src 'none'`) and the proxy
+  is closed. (Until step 4 a WebKit content filter did this job; it made
+  some starts about 0.4 s slower, measured in the step 4 pull request text.)
 - The only navigations allowed are the reader page, `about:blank`, and a
   chapter under `book/` in the chapter frame.
 - A web link in a book opens in the user's browser only when it is clicked:
@@ -227,6 +240,7 @@ when the part is read. The book itself is not changed.
 | `--trace-timing` | Prints `LEANBOOK_TIMING <event> <ms since process start> [details]` lines. |
 | `--exit-after-render=MS` | Closes the window MS milliseconds after the first page is shown. |
 | `--screenshot=FILE` | Saves a PNG of the web view 400 ms after the first page is shown, then closes the window. |
+| `--guard-test=PORT` | Linux: loads a page with no policy whose style sheet, picture, script and fetch all point at `127.0.0.1:PORT`, prints each request the guard stops, then `LEANBOOK_GUARD_TEST done ready=1` once the guard ran, and closes the window. |
 
 In a test run, `LEANBOOK_TEST_THEME` and `LEANBOOK_TEST_LANGUAGE` choose the
 theme and the language, and `LEANBOOK_SMOKE_EXPECT` (`book`, `error` or
@@ -240,8 +254,8 @@ spine item with the cause `open`, and nothing else. On Windows,
 so a test can start on a new profile; on Linux the `XDG_*_HOME` variables
 do the same.
 
-Timing events: `process-start`, `window-visible`, `filter-ready` (Linux
-only: WebKit has compiled the request filter, so the web view can start),
+Timing events: `process-start`, `window-visible`, `guard-ready` (Linux
+only: a web process has said that the request guard runs in it),
 `webview-ready`, `reader-ready` (the reader page reported that it runs),
 and `rendered` (the
 first chapter of a book has loaded in its frame and been sized; with no

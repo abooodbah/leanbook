@@ -177,21 +177,45 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
   find_package(PkgConfig REQUIRED)
   pkg_check_modules(GTK4 REQUIRED IMPORTED_TARGET "gtk4>=4.10")
   pkg_check_modules(WEBKITGTK REQUIRED IMPORTED_TARGET "webkitgtk-6.0>=2.44")
+  pkg_check_modules(WEBKITGTK_EXTENSION REQUIRED IMPORTED_TARGET
+    "webkitgtk-web-process-extension-6.0>=2.44")
+
+  # The request guard (src/linux/RequestGuard.cpp), a WebKit web process
+  # extension, lives in a folder of its own under lib/leanbook. The program
+  # finds it at a path fixed here, relative to its own folder, so the build
+  # tree mirrors the install: bin/leanbook beside lib/leanbook/.
+  set(LEANBOOK_GUARD_INSTALL_DIR "lib/leanbook/web-process-extension")
+  file(RELATIVE_PATH LEANBOOK_GUARD_FROM_BIN
+    "${CMAKE_INSTALL_PREFIX}/${CMAKE_INSTALL_BINDIR}"
+    "${CMAKE_INSTALL_PREFIX}/${LEANBOOK_GUARD_INSTALL_DIR}")
+  add_library(leanbook_request_guard MODULE "${LEANBOOK_ROOT}/src/linux/RequestGuard.cpp")
+  set_target_properties(leanbook_request_guard PROPERTIES
+    OUTPUT_NAME "leanbook-request-guard"
+    PREFIX "lib"
+    LIBRARY_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${LEANBOOK_GUARD_INSTALL_DIR}")
+  target_compile_features(leanbook_request_guard PRIVATE cxx_std_17)
+  target_compile_options(leanbook_request_guard PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  target_include_directories(leanbook_request_guard PRIVATE "${LEANBOOK_ROOT}/src")
+  target_link_libraries(leanbook_request_guard PRIVATE PkgConfig::WEBKITGTK_EXTENSION)
 
   add_executable(leanbook
     "${LEANBOOK_ROOT}/src/linux/main.cpp"
     "${LEANBOOK_ROOT}/src/linux/LinuxApp.cpp"
     "${LEANBOOK_ROOT}/src/linux/Timing.cpp")
-  add_dependencies(leanbook leanbook_runtime_assets)
+  add_dependencies(leanbook leanbook_runtime_assets leanbook_request_guard)
+  set_target_properties(leanbook PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${CMAKE_INSTALL_BINDIR}")
   target_compile_features(leanbook PRIVATE cxx_std_17)
   target_compile_options(leanbook PRIVATE -Wall -Wextra -Wpedantic -Werror)
   target_include_directories(leanbook PRIVATE "${LEANBOOK_ROOT}/src")
   target_compile_definitions(leanbook PRIVATE
     "LEANBOOK_INSTALL_ASSETS_DIR=\"${CMAKE_INSTALL_FULL_DATADIR}/leanbook/assets\""
+    "LEANBOOK_GUARD_DIRECTORY=\"${LEANBOOK_GUARD_FROM_BIN}\""
     "LEANBOOK_VERSION=\"${PROJECT_VERSION}\"")
   target_link_libraries(leanbook PRIVATE leanbook_core PkgConfig::GTK4 PkgConfig::WEBKITGTK)
 
   install(TARGETS leanbook RUNTIME DESTINATION "${CMAKE_INSTALL_BINDIR}")
+  install(TARGETS leanbook_request_guard LIBRARY DESTINATION "${LEANBOOK_GUARD_INSTALL_DIR}")
   install(DIRECTORY "${LEANBOOK_RUNTIME_ASSETS}/"
     DESTINATION "${CMAKE_INSTALL_DATADIR}/leanbook/assets")
   install(FILES "${LEANBOOK_ROOT}/LICENSE" "${LEANBOOK_NOTICES_FILE}"

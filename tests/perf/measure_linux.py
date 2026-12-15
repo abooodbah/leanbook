@@ -4,7 +4,7 @@
 Run it inside one X server, for example:
 
     xvfb-run -a dbus-run-session -- python3 tests/perf/measure_linux.py \
-        --exe build/leanbook --label leanbook --prefix LEANBOOK \
+        --exe build/bin/leanbook --label leanbook --prefix LEANBOOK \
         --runs 5 --out artifacts/perf/leanbook-empty.json [BOOK]
 
 After one warm-up launch, each run starts the app with --trace-timing and

@@ -77,7 +77,7 @@ int main(int argc, char** argv) {
         if (argument == "--help") {
             std::cout << "Usage: leanbook [--] [BOOK.epub ...]\n"
                       << "Test hooks: --smoke-test [BOOK], --trace-timing, "
-                         "--exit-after-render=MS, --screenshot=FILE\n";
+                         "--exit-after-render=MS, --screenshot=FILE, --guard-test=PORT\n";
             return 0;
         }
         arguments.push_back(argument);
@@ -89,6 +89,7 @@ int main(int argc, char** argv) {
     state.options.testHook = parsed.testHook;
     state.options.exitAfterRenderMs = parsed.exitAfterRenderMs;
     state.options.screenshotPath = parsed.screenshotPath;
+    state.options.guardTestPort = parsed.guardTestPort;
     for (const std::string& path : parsed.paths) {
         state.books.emplace_back(path);
     }

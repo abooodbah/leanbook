@@ -135,6 +135,20 @@ inline bool IsAppRequest(std::string_view url, std::string_view origin) {
     return url.size() <= kMaximumUrlBytes && StartsWithIgnoringCase(url, origin);
 }
 
+// The Linux request guard, which runs in WebKit's web process, lets a page
+// request only the app origin, a blob of the app origin, data: and about:
+// URLs. Every other request is stopped before it is sent (docs/SPEC.md
+// section 3).
+inline bool IsGuardedRequestAllowed(std::string_view url) {
+    if (url.size() > kMaximumUrlBytes) {
+        return false;
+    }
+    const bool appBlob =
+        StartsWithIgnoringCase(url, "blob:") && StartsWithIgnoringCase(url.substr(5), kLinuxOrigin);
+    return StartsWithIgnoringCase(url, kLinuxOrigin) || appBlob ||
+           StartsWithIgnoringCase(url, "data:") || StartsWithIgnoringCase(url, "about:");
+}
+
 // The line a host prints for a refused request in test mode, with control
 // characters replaced so one request is always one line.
 inline std::string BlockedLine(std::string_view url) {

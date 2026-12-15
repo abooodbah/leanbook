@@ -168,12 +168,12 @@ jobs:
             --env LEANDOC_ASSETS_DIR="$LEANDOC_ROOT/usr/share/leandoc/assets" \
             --out artifacts/perf/linux-leandoc-small.json "$PWD/artifacts/perf/small.docx"
           xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 tests/perf/measure_linux.py \
-            --exe build/leanbook --label LeanBook --prefix LEANBOOK --runs 5 $common \
+            --exe build/bin/leanbook --label LeanBook --prefix LEANBOOK --runs 5 $common \
             --env LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets" \
             --out artifacts/perf/linux-leanbook-empty.json
           for book in small thousand-pages image-heavy; do
             xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 tests/perf/measure_linux.py \
-              --exe build/leanbook --label LeanBook --prefix LEANBOOK --runs 5 $common \
+              --exe build/bin/leanbook --label LeanBook --prefix LEANBOOK --runs 5 $common \
               --env LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets" \
               --out "artifacts/perf/linux-leanbook-$book.json" "$RUNNER_TEMP/books/$book.epub"
           done
@@ -188,7 +188,7 @@ jobs:
         run: |
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
           export LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets"
-          dbus-run-session -- python3 tests/perf/screenshots.py --exe build/leanbook --out artifacts/screenshots \
+          dbus-run-session -- python3 tests/perf/screenshots.py --exe build/bin/leanbook --out artifacts/screenshots \
             --wrapper xvfb-run -a -s "-screen 0 1280x900x24"
 
       - name: Upload the measurements

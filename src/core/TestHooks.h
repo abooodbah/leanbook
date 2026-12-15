@@ -9,6 +9,9 @@
 //   --exit-after-render=MS  close the window MS ms after the first page shows
 //   --screenshot=FILE       save a PNG of the window once the first page shows,
 //                           then close it
+//   --guard-test=PORT       Linux: load a page with no policy whose every
+//                           request points at 127.0.0.1:PORT, print each one
+//                           the request guard stops, then close
 //
 // In any test run the environment variables LEANBOOK_TEST_THEME and
 // LEANBOOK_TEST_LANGUAGE choose the theme and language, since the user's
@@ -28,6 +31,25 @@ constexpr std::string_view kSmokeTestFlag = "--smoke-test";
 constexpr std::string_view kTraceTimingFlag = "--trace-timing";
 constexpr std::string_view kExitAfterRenderFlag = "--exit-after-render=";
 constexpr std::string_view kScreenshotFlag = "--screenshot=";
+constexpr std::string_view kGuardTestFlag = "--guard-test=";
+
+// A TCP port, 1 to 65535, written as plain decimal digits.
+inline std::optional<unsigned> ParsePort(std::string_view digits) {
+    if (digits.empty() || digits.size() > 5) {
+        return std::nullopt;
+    }
+    unsigned value = 0;
+    for (const char digit : digits) {
+        if (digit < '0' || digit > '9') {
+            return std::nullopt;
+        }
+        value = value * 10 + static_cast<unsigned>(digit - '0');
+    }
+    if (value == 0 || value > 65535) {
+        return std::nullopt;
+    }
+    return value;
+}
 
 // Accepts 0 to 600000 milliseconds written as plain decimal digits.
 inline std::optional<unsigned> ParseExitAfterRender(std::string_view argument) {
@@ -72,6 +94,7 @@ struct Arguments {
     bool traceTiming = false;
     std::optional<unsigned> exitAfterRenderMs;
     std::string screenshotPath;  // empty when not asked for
+    std::optional<unsigned> guardTestPort;
     // Set by any hook flag, even one whose value cannot be read, so a test
     // run never touches the user's settings.
     bool testHook = false;
@@ -111,6 +134,11 @@ inline Arguments ParseArguments(const std::vector<std::string>& arguments) {
         }
         if (argument.rfind(kScreenshotFlag, 0) == 0) {
             parsed.screenshotPath = argument.substr(kScreenshotFlag.size());
+            parsed.testHook = true;
+            continue;
+        }
+        if (argument.rfind(kGuardTestFlag, 0) == 0) {
+            parsed.guardTestPort = ParsePort(std::string_view(argument).substr(kGuardTestFlag.size()));
             parsed.testHook = true;
             continue;
         }

@@ -8,6 +8,7 @@
 #include <iterator>
 #include <utility>
 
+#include "GuardMessages.h"
 #include "Timing.h"
 #include "core/HostJson.h"
 #include "core/HostRules.h"
@@ -31,17 +32,12 @@ constexpr char kMessageHandler[] = "leanbook";
 constexpr gint64 kMaximumAssetBytes = 16 * 1024 * 1024;
 constexpr guint kSmokeTimeoutSeconds = 30;
 
-// Every load that is not the app's own scheme is blocked inside WebKit
-// (docs/SPEC.md section 3). data: and blob: URLs never reach the network.
-constexpr char kContentFilterId[] = "leanbook-app-origin-only";
-// WebKit's filter patterns have no alternation, so each allowed scheme has a
-// rule of its own.
-constexpr char kContentFilterRules[] =
-    R"([{"trigger":{"url-filter":".*"},"action":{"type":"block"}},)"
-    R"({"trigger":{"url-filter":"^leanbook:"},"action":{"type":"ignore-previous-rules"}},)"
-    R"({"trigger":{"url-filter":"^data:"},"action":{"type":"ignore-previous-rules"}},)"
-    R"({"trigger":{"url-filter":"^blob:"},"action":{"type":"ignore-previous-rules"}},)"
-    R"({"trigger":{"url-filter":"^about:"},"action":{"type":"ignore-previous-rules"}}])";
+// Every request a page makes passes the request guard (RequestGuard.cpp),
+// which WebKit loads from LeanBook's own folder: LEANBOOK_GUARD_DIRECTORY,
+// set by the build, relative to the program. Nothing is served until the
+// guard has said that it runs; if it has not within this many seconds, the
+// window shows nothing and says why.
+constexpr guint kGuardTimeoutSeconds = 15;
 // The second barrier: any request that still tried the network would go to a
 // proxy on a local port where nothing listens.
 constexpr char kClosedProxy[] = "http://127.0.0.1:1";
@@ -98,6 +94,19 @@ std::filesystem::path FindAssetRoot() {
     return LEANBOOK_INSTALL_ASSETS_DIR;
 }
 
+// The request guard's folder: fixed by the build relative to the program
+// itself (/usr/bin/leanbook gives /usr/lib/leanbook/web-process-extension),
+// never taken from the environment or searched for. Empty when the program
+// cannot find itself.
+std::filesystem::path FindGuardDirectory() {
+    std::error_code error;
+    const auto self = std::filesystem::read_symlink("/proc/self/exe", error);
+    if (error || !self.is_absolute()) {
+        return {};
+    }
+    return (self.parent_path() / LEANBOOK_GUARD_DIRECTORY).lexically_normal();
+}
+
 }  // namespace
 
 LinuxApp* LinuxApp::Create(GtkApplication* application, const HostOptions& options,
@@ -120,8 +129,16 @@ LinuxApp::~LinuxApp() {
     if (screenshotTimer_ != 0) {
         g_source_remove(screenshotTimer_);
     }
+    if (guardTimeout_ != 0) {
+        g_source_remove(guardTimeout_);
+    }
+    if (guardTestTimer_ != 0) {
+        g_source_remove(guardTestTimer_);
+    }
+    for (WebKitURISchemeRequest* request : heldRequests_) {
+        g_object_unref(request);
+    }
     g_clear_object(&windowCss_);
-    g_clear_object(&filterStore_);
     g_clear_object(&contentManager_);
     g_clear_object(&networkSession_);
     g_clear_object(&webContext_);
@@ -153,46 +170,33 @@ void LinuxApp::Initialize() {
         smokeTimeout_ = g_timeout_add_seconds(kSmokeTimeoutSeconds, OnSmokeTimeout, this);
     }
 
-    // The content filter must be in place before the reader loads, so the
-    // web view starts once WebKit has compiled it.
-    const std::filesystem::path filterDirectory =
-        std::filesystem::path(g_get_user_cache_dir()) / "leanbook" / "content-filters";
-    std::error_code ignored;
-    std::filesystem::create_directories(filterDirectory, ignored);
-    filterStore_ = webkit_user_content_filter_store_new(filterDirectory.c_str());
-    GBytes* rules = g_bytes_new_static(kContentFilterRules, sizeof(kContentFilterRules) - 1);
-    webkit_user_content_filter_store_save(filterStore_, kContentFilterId, rules, nullptr,
-                                          OnFilterSaved, this);
-    g_bytes_unref(rules);
+    // Without the request guard nothing loads: the barrier it gives is part
+    // of the promise that nothing is fetched.
+    guardDirectory_ = FindGuardDirectory();
+    std::error_code error;
+    if (guardDirectory_.empty() ||
+        !std::filesystem::is_regular_file(guardDirectory_ / kGuardModuleName, error)) {
+        GuardFailed("the request guard is missing");
+        return;  // the window may be gone
+    }
+    StartWebView();
+    guardTimeout_ = g_timeout_add_seconds(kGuardTimeoutSeconds, OnGuardTimeout, this);
+    if (options_.guardTestPort) {
+        LoadGuardTest();
+        return;
+    }
+    NavigateToReader();
 }
 
 void LinuxApp::OnWindowMapped(GtkWidget*, gpointer) {
     TraceTiming("window-visible");
 }
 
-void LinuxApp::OnFilterSaved(GObject* source, GAsyncResult* result, gpointer data) {
-    auto* self = static_cast<LinuxApp*>(data);
-    GError* error = nullptr;
-    WebKitUserContentFilter* filter = webkit_user_content_filter_store_save_finish(
-        WEBKIT_USER_CONTENT_FILTER_STORE(source), result, &error);
-    if (filter == nullptr) {
-        // Without the filter the reader does not load: the barrier it gives
-        // is part of the promise that nothing is fetched.
-        std::cerr << "LeanBook could not set up its request filter: "
-                  << (error != nullptr ? error->message : "unknown error") << '\n';
-        g_clear_error(&error);
-        self->CompleteSmoke(false, "the request filter could not be compiled");
-        return;
-    }
-    TraceTiming("filter-ready");
-    self->StartWebView();
-    webkit_user_content_manager_add_filter(self->contentManager_, filter);
-    webkit_user_content_filter_unref(filter);
-    self->NavigateToReader();
-}
-
 void LinuxApp::StartWebView() {
     webContext_ = webkit_web_context_new();
+    // Set before any web process starts, so every one loads the guard.
+    webkit_web_context_set_web_process_extensions_directory(webContext_, guardDirectory_.c_str());
+    g_signal_connect(webContext_, "user-message-received", G_CALLBACK(OnContextMessage), this);
     webkit_web_context_set_cache_model(webContext_, WEBKIT_CACHE_MODEL_DOCUMENT_VIEWER);
     webkit_web_context_register_uri_scheme(webContext_, kScheme, OnScheme, this, nullptr);
     WebKitSecurityManager* security = webkit_web_context_get_security_manager(webContext_);
@@ -254,6 +258,7 @@ void LinuxApp::ConfigureWebView() {
     g_signal_connect(webView_, "permission-request", G_CALLBACK(OnPermissionRequest), this);
     g_signal_connect(webView_, "context-menu", G_CALLBACK(OnContextMenu), this);
     g_signal_connect(webView_, "load-changed", G_CALLBACK(OnLoadChanged), this);
+    g_signal_connect(webView_, "user-message-received", G_CALLBACK(OnViewMessage), this);
 }
 
 void LinuxApp::NavigateToReader() {
@@ -348,10 +353,107 @@ void LinuxApp::OpenExternal(std::string_view url) {
     g_object_unref(launcher);
 }
 
-void LinuxApp::OnLoadChanged(WebKitWebView*, WebKitLoadEvent event, gpointer) {
+void LinuxApp::OnLoadChanged(WebKitWebView*, WebKitLoadEvent event, gpointer data) {
+    auto* self = static_cast<LinuxApp*>(data);
     if (event == WEBKIT_LOAD_FINISHED) {
         TraceTiming("webview-ready");
+        if (self->options_.guardTestPort && self->guardTestTimer_ == 0) {
+            // The page's requests have been made or stopped by now.
+            self->guardTestTimer_ = g_timeout_add(1500, OnGuardTestDone, self);
+        }
     }
+}
+
+// The request guard ---------------------------------------------------------------
+
+gboolean LinuxApp::OnContextMessage(WebKitWebContext*, WebKitUserMessage* message, gpointer data) {
+    if (g_strcmp0(webkit_user_message_get_name(message), kGuardReadyMessage) != 0) {
+        return FALSE;
+    }
+    static_cast<LinuxApp*>(data)->GuardReady();
+    return TRUE;
+}
+
+void LinuxApp::GuardReady() {
+    if (guardReady_ || guardFailed_) {
+        return;
+    }
+    guardReady_ = true;
+    TraceTiming("guard-ready");
+    if (guardTimeout_ != 0) {
+        g_source_remove(guardTimeout_);
+        guardTimeout_ = 0;
+    }
+    std::vector<WebKitURISchemeRequest*> held;
+    held.swap(heldRequests_);
+    for (WebKitURISchemeRequest* request : held) {
+        HandleScheme(request);
+        g_object_unref(request);
+    }
+}
+
+gboolean LinuxApp::OnGuardTimeout(gpointer data) {
+    auto* self = static_cast<LinuxApp*>(data);
+    self->guardTimeout_ = 0;
+    self->GuardFailed("the request guard did not start");
+    return G_SOURCE_REMOVE;
+}
+
+// No page is served without the guard. The window says so and stays empty.
+void LinuxApp::GuardFailed(std::string_view detail) {
+    guardFailed_ = true;
+    std::vector<WebKitURISchemeRequest*> held;
+    held.swap(heldRequests_);
+    for (WebKitURISchemeRequest* request : held) {
+        FinishNotFound(request);
+        g_object_unref(request);
+    }
+    std::cerr << "LeanBook could not start its request guard: " << detail << '\n';
+    if (options_.smokeTest) {
+        CompleteSmoke(false, detail);
+        return;
+    }
+    GtkAlertDialog* dialog = gtk_alert_dialog_new("LeanBook could not start its request guard.");
+    gtk_alert_dialog_set_detail(dialog,
+                                "Without it LeanBook shows no book. Installing LeanBook again "
+                                "puts it back.");
+    gtk_alert_dialog_show(dialog, GTK_WINDOW(window_));
+    g_object_unref(dialog);
+}
+
+gboolean LinuxApp::OnViewMessage(WebKitWebView*, WebKitUserMessage* message, gpointer data) {
+    if (g_strcmp0(webkit_user_message_get_name(message), kGuardBlockedMessage) != 0) {
+        return FALSE;
+    }
+    GVariant* parameters = webkit_user_message_get_parameters(message);
+    const char* url = parameters != nullptr && g_variant_is_of_type(parameters, G_VARIANT_TYPE_STRING)
+                          ? g_variant_get_string(parameters, nullptr)
+                          : "";
+    static_cast<LinuxApp*>(data)->RefuseRequest(url);
+    return TRUE;
+}
+
+// --guard-test=PORT: a page with no policy whose every request points at a
+// local port. Each one must be stopped by the guard and printed.
+void LinuxApp::LoadGuardTest() {
+    const std::string base = "http://127.0.0.1:" + std::to_string(*options_.guardTestPort) + "/";
+    const std::string html =
+        "<!DOCTYPE html><html><head><link rel=\"stylesheet\" href=\"" + base + "guard.css\"></head>"
+        "<body><img src=\"" + base + "guard.png\" alt=\"\"><script src=\"" + base +
+        "guard.js\"></script><script>fetch(\"" + base +
+        "guard-fetch\").catch(function () {});</script></body></html>";
+    webkit_web_view_load_html(webView_, html.c_str(), "about:blank");
+}
+
+gboolean LinuxApp::OnGuardTestDone(gpointer data) {
+    auto* self = static_cast<LinuxApp*>(data);
+    self->guardTestTimer_ = 0;
+    const std::string line = "LEANBOOK_GUARD_TEST done ready=" +
+                             std::string(self->guardReady_ ? "1" : "0") + "\n";
+    std::fwrite(line.data(), 1, line.size(), stdout);
+    std::fflush(stdout);
+    gtk_window_destroy(GTK_WINDOW(self->window_));
+    return G_SOURCE_REMOVE;
 }
 
 // Requests ---------------------------------------------------------------------
@@ -361,6 +463,15 @@ void LinuxApp::OnScheme(WebKitURISchemeRequest* request, gpointer data) {
 }
 
 void LinuxApp::HandleScheme(WebKitURISchemeRequest* request) {
+    if (guardFailed_) {
+        FinishNotFound(request);
+        return;
+    }
+    if (!guardReady_) {
+        // Held until the guard runs in the web process that asked.
+        heldRequests_.push_back(WEBKIT_URI_SCHEME_REQUEST(g_object_ref(request)));
+        return;
+    }
     const std::string url = webkit_uri_scheme_request_get_uri(request);
     const char* method = webkit_uri_scheme_request_get_http_method(request);
     if (!host_rules::IsAppRequest(url, kOrigin) ||

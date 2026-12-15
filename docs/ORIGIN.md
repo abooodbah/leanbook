@@ -34,7 +34,7 @@ that compare the two apps.
 | `src/windows/Platform.h`, `src/windows/Platform.cpp` | LeanDoc `src/windows/Platform.*` | Document reading removed. |
 | `src/windows/LeanBook.rc`, `src/windows/LeanBook.manifest.in`, `src/windows/resource.h` | LeanDoc `src/windows/LeanDoc.rc`, `LeanDoc.manifest.in`, `resource.h` | Renamed. |
 | `src/linux/main.cpp` | LeanDoc `src/linux/main.cpp` | Single instance kept; test script and update options removed. |
-| `src/linux/LinuxApp.h`, `src/linux/LinuxApp.cpp` | LeanDoc `src/linux/LinuxApp.*` | WebKit set-up, scheme handler, policies, theme and smoke test kept; adds the content filter and the closed proxy; editor, update check, first run, file watching and documents removed. |
+| `src/linux/LinuxApp.h`, `src/linux/LinuxApp.cpp` | LeanDoc `src/linux/LinuxApp.*` | WebKit set-up, scheme handler, policies, theme and smoke test kept; adds the request guard (`src/linux/RequestGuard.cpp`, new) and the closed proxy; editor, update check, first run, file watching and documents removed. |
 | `src/linux/Timing.h`, `src/linux/Timing.cpp` | LeanDoc `src/linux/Timing.*` | Renamed. |
 | `assets/reader.html` | LeanDoc `assets/reader.html` | The top bar, empty page and settings panel, with LeanBook's words. |
 | `assets/reader.css` | LeanDoc `assets/reader.css` | Fonts, theme tokens, top bar, tabs, outline, settings, empty page and status toast; the Word page styles were left out. |

@@ -21,6 +21,7 @@ struct HostOptions {
     bool testHook = false;
     std::optional<unsigned> exitAfterRenderMs;
     std::string screenshotPath;
+    std::optional<unsigned> guardTestPort;
 };
 
 // The one LeanBook window. GApplication forwards a later launch's files here
@@ -44,6 +45,9 @@ private:
     void StartWebView();
     void ConfigureWebView();
     void NavigateToReader();
+    void LoadGuardTest();
+    void GuardReady();
+    void GuardFailed(std::string_view detail);
 
     void HandleMessage(JSCValue* message);
     void HandleScheme(WebKitURISchemeRequest* request);
@@ -72,7 +76,11 @@ private:
 
     static void OnWindowFinalized(gpointer data, GObject* object);
     static void OnWindowMapped(GtkWidget* widget, gpointer data);
-    static void OnFilterSaved(GObject* source, GAsyncResult* result, gpointer data);
+    static gboolean OnContextMessage(WebKitWebContext* context, WebKitUserMessage* message,
+                                     gpointer data);
+    static gboolean OnViewMessage(WebKitWebView* view, WebKitUserMessage* message, gpointer data);
+    static gboolean OnGuardTimeout(gpointer data);
+    static gboolean OnGuardTestDone(gpointer data);
     static void OnScheme(WebKitURISchemeRequest* request, gpointer data);
     static void OnScriptMessage(WebKitUserContentManager* manager, JSCValue* value,
                                 gpointer data);
@@ -103,7 +111,14 @@ private:
     WebKitWebContext* webContext_ = nullptr;
     WebKitNetworkSession* networkSession_ = nullptr;
     WebKitUserContentManager* contentManager_ = nullptr;
-    WebKitUserContentFilterStore* filterStore_ = nullptr;
+    // The request guard's folder, and the app requests held until the guard
+    // has said that it runs.
+    std::filesystem::path guardDirectory_;
+    std::vector<WebKitURISchemeRequest*> heldRequests_;
+    bool guardReady_ = false;
+    bool guardFailed_ = false;
+    guint guardTimeout_ = 0;
+    guint guardTestTimer_ = 0;
 
     std::filesystem::path assetRoot_;
     std::vector<std::filesystem::path> pendingPaths_;
