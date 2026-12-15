@@ -187,11 +187,12 @@ SCENARIOS = {
     # Find: every chapter is searched, the results are named by chapter, and
     # the chosen one is selected and shown, in both views.
     "find": [
-        launch(["small"], actions="find:LANTERN;findResult:3",
+        # From the cover, which once left the next chapter's frame at the
+        # cover's height on the Windows runner; checked once the view has
+        # settled, as a reader sees it.
+        launch(["small"], actions="find:LANTERN;findResult:3;wait:1500",
                require={"findShown": 1, "status": ""}, checks=[found_in_view("lantern")]),
-        # Again from the cover, which once left the next chapter's frame at
-        # the cover's height on the Windows runner.
-        launch(["small"], actions="find:LANTERN;findResult:5",
+        launch(["small"], actions="find:LANTERN;findResult:5;wait:1500",
                require={"findShown": 1, "status": ""}, checks=[found_in_view("lantern")]),
         # A result far down a long chapter is brought into view.
         launch(["thousand-pages"], actions="find:harbour;findResult:30",
