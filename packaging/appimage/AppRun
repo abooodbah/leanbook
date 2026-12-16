@@ -12,11 +12,10 @@ here=${APPDIR:-$(dirname -- "$(readlink -f -- "$0")")}
 glibc_floor=@GLIBC_FLOOR@
 libraries="@SYSTEM_LIBRARIES@"
 
-# LeanBook looks for its reader assets in /usr/share/leanbook/assets first, so a
-# system that also has the .deb installed would otherwise serve that
-# version's assets to this binary.
-LEANBOOK_ASSETS_DIR="$here/usr/share/leanbook/assets"
-export LEANBOOK_ASSETS_DIR
+# LeanBook finds its reader assets beside itself, in this AppImage's
+# usr/share/leanbook/assets, before /usr/share/leanbook/assets
+# (FindAssetRoot in src/linux/LinuxApp.cpp), so the assets of an installed
+# .deb of another version are never used. Test-AppImageLifecycle.sh checks it.
 
 # True when version $1 is at least version $2, comparing MAJOR.MINOR only.
 at_least() {
