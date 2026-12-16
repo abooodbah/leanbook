@@ -1,27 +1,32 @@
 # LeanBook pull requests
 
-Four branches, each based on the one before, all on `main` at `c4b5ef6`.
+Eight branches, each based on the one before, all on `main` at `c4b5ef6`.
 Open them in this order. Each has green CI on GitHub Actions at the head
-named below. The fourth, step 4, is still in progress. Every figure in the measurement tables is from a GitHub CI
+named below. Every figure in the measurement tables is from a GitHub CI
 runner (`windows-2025-vs2026` and `ubuntu-24.04` images), not from a real
-PC. The mutation runs were made in a Linux container, not on CI; each table
-says so.
+PC. Mutation runs were made in a Linux container unless a table says CI.
 
 | Order | Branch | Base | Title |
 | --- | --- | --- | --- |
 | 1 | `book/scaffold` | `main` | Scaffold LeanBook: an empty window on Windows and Linux |
 | 2 | `book/core` | `book/scaffold` | Add the EPUB core: ZIP in place, package, spine, contents and limits |
 | 3 | `book/reading` | `book/core` | Read books: chapters from allow lists, served by both hosts |
-| 4 | `book/features` | `book/reading` | Reader features (in progress, not ready to open) |
+| 4 | `book/features` | `book/reading` | Open books as tabs, remember places, add text options, and guard Linux requests |
+| 5 | `book/paged-find` | `book/features` | Add the paged view and Find across the book |
+| 6 | `book/languages` | `book/paged-find` | Add Simplified Chinese and Japanese, F6 and screen reader names |
+| 7 | `book/packaging` | `book/languages` | Package LeanBook: Windows ZIP and installer, Store MSIX, .deb and AppImage |
+| 8 | `book/docs` | `book/packaging` | Write the README, changelog, 0.1.0 release notes and a draft site |
 
 How the figures were taken: five runs after one warm-up launch, on the same
-runner as LeanDoc 0.6.1 (its released Windows ZIP, and a Linux build from
-its `v0.6.1` tag), with a small Word file made by
-`tests/perf/make_small_docx.py`. "Window visible" is launch to the window on
-screen. "First page" is launch to the first rendered page: the empty state
-for an empty window, the first chapter loaded and sized for a book. Memory
-is the peak private memory of the whole process tree, sampled every 100 ms.
-Each cell is the median with the range in brackets.
+runner as LeanDoc 0.6.1 (its released Windows ZIP, and its released .deb on
+Linux), with a small Word file made by `tests/perf/make_small_docx.py`.
+"Window visible" is launch to the window on screen. "First page" is launch
+to the first rendered page: the empty state for an empty window, the first
+chapter loaded and sized for a book. Memory is the peak private memory of
+the whole process tree, sampled every 100 ms. Each cell is the median with
+the range in brackets. The aims: a Windows ZIP no larger than LeanDoc's
+1,194,992 bytes, and start-up and memory no worse than LeanDoc's with a
+small document.
 
 ## 1. Scaffold LeanBook: an empty window on Windows and Linux
 
@@ -534,69 +539,151 @@ All in English. No Chinese or Japanese strings yet (step 5). New keys:
   Windows or Linux PC, used a screen reader with it, or tried a high
   contrast theme.
 
-## 4. Reader features (in progress, not ready to open)
+## 4. Open books as tabs, remember places, add text options, and guard Linux requests
 
-- Branch: `book/features`, head `65dbe76`
+Step 4, first part.
+
+- Branch: `book/features`, head `da7f37d`
 - Base: `book/reading`
-- Title when it is ready: to be set when step 4 is done.
-- Commits so far:
-  - `afb187a` tests only. It fails in CI (run 49530281256) on both systems:
+- Commits:
+  - `afb187a` tests only for the first chapter. It fails in CI (run
+    49530281256) on both systems:
     `HostLogicTests.cpp(143,15): error C2039: 'ChapterLine': is not a member of 'leanbook::host_rules'`
     on Windows and `HostLogicTests.cpp:143:15: error: ‘ChapterLine’ is not a member of ‘hr’`
     on Linux.
   - `a3ec461` each chapter change carries its cause.
   - `47b0fb5` the fresh-profile test checks that the new profile was used.
   - `65dbe76` progress notes.
-- CI: run 49532291885 at `65dbe76`. Windows x64: 20 of 20 tests passed.
-  Linux x86-64: 20 of 20. Core under sanitizers and fuzzing: 3 of 3, then
-  libFuzzer: `Done 77235 runs in 121 second(s)`, peak RSS 251 MB, no crash.
-  Core on macOS (no host): 3 of 3.
+  - `4d62e7b` tests only for the Linux request guard. CI run 49566675141
+    fails on both systems: Linux at configure,
+    `CMake Error at cmake/Hosts.cmake:233 (add_test): ... No target "leanbook_request_guard"`,
+    and Windows with
+    `HostLogicTests.cpp(143,15): error C2039: 'IsGuardedRequestAllowed': is not a member of 'leanbook::host_rules'`.
+  - `be180d4` the request guard, in place of the content filter. CI run
+    49567511638: Windows 20 of 20, Linux 24 of 24.
+  - `613644b` tests only for tabs, places, text options and drops. CI run
+    49569324820 fails on both systems:
+    `HostLogicTests.cpp:142:15: error: ‘IsBookFileName’ is not a member of ‘hr’`
+    on Linux and
+    `HostLogicTests.cpp(142,15): error C2039: 'IsBookFileName': is not a member of 'leanbook::host_rules'`
+    on Windows.
+  - `7e982d4` tabs, places, text options and drops. CI run 49569683556:
+    Windows failed `leanbook-windows-book-fresh-profile` in 1 of 3
+    launches, with the vertical book at its far left.
+  - `6e99a7c` the reading area is watched for size changes and the start is
+    held through them; the fresh-profile test opens the book 6 times and
+    reports the hold. CI run 49571688505: Windows failed again, and the
+    probe read hold `start` and a view at 0, the far left.
+  - `da7f37d` the vertical reading area runs right to left, so a vertical
+    chapter's start is scroll offset 0 on both engines.
+- CI: run 49590749395 at `da7f37d`. Windows x64: 27 of 27 tests passed.
+  Linux x86-64: 31 of 31. Core under sanitizers and fuzzing: 3 of 3, then
+  libFuzzer: `Done 42327 runs in 121 second(s)`, no crash. Core on macOS (no
+  host): 3 of 3.
 
 ### What changed and why
 
-On a real PC the vertical test book once opened at its third chapter, on
-a first launch with a new profile, and it could not be reproduced. I read
-every path in the reader that picks a chapter. A book opens at its first
-linear spine item (chapter 1 in that book); after that only Next,
-Previous, the contents, a link in the book and Back change the chapter,
-and each of those needs a click or a key. The Windows host never asks the
-reader for a chapter, and its browser keys are off. I found no path that
-picks another chapter without input.
-
-So the start is now checked, and a chapter change can be traced:
+**The first chapter.** On a real PC the vertical test book once opened at
+its third chapter, on a first launch with a new profile. No code path picks
+a chapter without input, so the start is now checked and every chapter
+change can be traced:
 
 - Each chapter change carries its cause: `open`, `next`, `previous`,
-  `contents`, `link` or `back`. In a test run, or with `--trace-timing`,
-  the host prints it as `LEANBOOK_CHAPTER <index> <cause>`. Only these six
-  causes are printed, so the page cannot add other text to the output.
-  Running `LeanBook.exe --trace-timing book.epub > trace.txt` on a PC shows
+  `contents`, `link`, `back`, `place` or `tab` (and `find` from the next
+  branch). In a test run, or with
+  `--trace-timing`, the host prints it as `LEANBOOK_CHAPTER <index> <cause>`.
+  Only these causes are printed, so a page cannot add other text to the
+  output. `LeanBook.exe --trace-timing book.epub > trace.txt` on a PC shows
   what chose each chapter.
-- The reader marks the chapter it shows, and the smoke probe reads it.
-- Every book test requires exactly one chapter line, `<first> open`, for
-  the first linear chapter, and the probe must find that chapter shown. A
-  book that does not open must print none.
-- A new generated book, `cover-first` ("The Glass Ferry" by Lio Marsh),
-  puts a cover outside the reading order (`linear="no"`) before three
-  chapters. It must open at its second spine item.
-- A new test opens the vertical book three times, each on a new profile:
-  new settings, cache and WebView2 folders. On Windows a test run may name
-  its own data folder (`LEANBOOK_TEST_DATA_DIR`); on Linux the `XDG_*_HOME`
-  variables do it. The test checks that each new profile was used.
+- Every book test requires exactly one `<first> open` line for the first
+  linear chapter. A new generated book, `cover-first` ("The Glass Ferry"
+  by Lio Marsh), puts a non-linear cover before three chapters and must
+  open at its second spine item.
+- A test opens the vertical book on a new profile 6 times and checks that
+  each new profile was used.
+
+**The Linux request guard (option A).** The step 3 experiments showed that
+WebKit's content filter made some Linux starts about 0.4 s slower. The
+filter is replaced by a WebKit web process extension,
+`libleanbook-request-guard.so`. It lets a page ask only for the app origin
+(`leanbook://app/`), its blobs, `data:` and `about:` URLs, and stops every
+other request before it is sent.
+
+- It loads from `lib/leanbook/web-process-extension/`, found from
+  `/proc/self/exe` at a relative path fixed by the build
+  (`LEANBOOK_GUARD_DIRECTORY`), never from an environment variable or a
+  search path. That folder holds nothing else.
+- It fails closed. If the file is missing, the window refuses at once and
+  says so. If the guard has not reported within 15 seconds, the window
+  refuses everything it held. Either way no page loads.
+- The closed proxy stays as a second barrier.
+
+The gate, as agreed: a measurement-only CI run on the scratch branch
+`book/scratch-linux-guard`, run 49564772909, opened the small book 20
+times in each form, five runs at a time, taking turns on one runner. A run
+counts as slow when it is more than 200 ms above the slowest run with no
+barrier.
+
+| Form | First page | Slow runs | Peak private memory, median |
+| --- | --- | --- | --- |
+| no barrier | 599 ms (584 to 629) | 0 of 20 | 226.2 MiB |
+| content filter, as in step 3 | 610.5 ms (599 to 1017) | 1 of 20 | 222.2 MiB |
+| request guard | 607.5 ms (588 to 634) | 0 of 20 | 221.3 MiB |
+
+No guard run was slow, so the guard was applied. The hostile book still
+sees zero connections with the filter gone. Four new tests cover the
+guard: present, missing, broken (a file that is not a library), and
+wiring (a page with no policy asks a local listener for a style sheet, a
+picture, a script and a fetch; every one must be stopped and named).
+
+**Tabs and drops.** Each opened book is a tab. A book whose key is already
+open comes forward instead of opening twice. Only the shown tab's chapter
+is loaded, and the host serves only that tab's parts. A dropped `.epub`
+opens as a tab; any other dropped file is refused with a message.
+
+**The remembered place** (`docs/SPEC.md` section 7). The key is the
+FNV-1a 64-bit hash of the package identifier and the package document, so
+the place follows a moved or renamed file. The place is
+`v1;<spine>;<element path>;<offset>`, the first visible character. It is
+saved 0.4 s after the view stops moving, when a chapter loads and when a
+book or tab is left, in `places.txt` (at most 1,000 books, no book text).
+The view is held on the place through a change of text size, spacing,
+font, width or window size until the reader scrolls, types, clicks or
+touches. Settings has "Forget all reading positions".
+
+**Text options.** Text size (Ctrl++, Ctrl+-, Ctrl+0), line spacing, page
+width, and the book's font or the reader's serif or sans. They are saved
+with the other settings. The five themes were already in place.
+
+**Vertical chapters.** The Windows runner moved a new vertical chapter to
+its far left after the reader had placed it at its start. Holding the start
+was not enough (above). The reading area of a vertical chapter now runs
+right to left, so its start is scroll offset 0 on both engines, and the
+probe measures from the right.
 
 ### Tests
 
-- `leanbook-host-logic`: the chapter line format and its six causes.
-- `leanbook-core-books`: 85 checks (6 more: the new book and its linear
-  flags).
-- `leanbook-{windows,linux}-book-*`: twelve per system (two more:
-  `cover-first` and `fresh-profile`), each with the chapter checks above.
+- `leanbook-core`: places (the store, its limits, a bad line dropped) and
+  the book key, including a renamed copy of a book.
+- `leanbook-host-logic`: the chapter line, `IsBookFileName`,
+  `IsGuardedRequestAllowed`, and the reading options.
+- Linux: `leanbook-linux-guard-{present,missing,broken,wiring}`.
+- Both systems: `scenario-tabs`, `scenario-same-book`, `scenario-place`,
+  `scenario-clear-places`, `scenario-text-options`, `scenario-drop`,
+  `scenario-drop-not-book`, run by `tests/hosts/run_scenario.py` with
+  `LEANBOOK_TEST_ACTIONS`.
 
 ### Mutation results
 
-Run in a Linux container, not on CI, at `a3ec461`. Window command:
+All run in a Linux container, not on CI. After each was reverted the whole
+suite passed: F at `a3ec461` (20 of 20), A at `da7f37d` (31 of 31), G at
+`cb42a59` on the docs branch, whose guard code is the code this branch adds
+(50 of 50).
+
+First chapter, F1 to F5. Window command:
 `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'leanbook-linux-book-(small|cover-first|fresh-profile)' --output-on-failure --timeout 120`.
-Logic command: `cmake --build build --target leanbook_host_logic_tests && ctest --test-dir build -R 'leanbook-host-logic' --output-on-failure --timeout 120`.
-After each was reverted: `100% tests passed, 0 tests failed out of 20`.
+Logic command:
+`cmake --build build --target leanbook_host_logic_tests && ctest --test-dir build -R 'leanbook-host-logic' --output-on-failure --timeout 120`.
 
 | # | File | Mutation | Command | First failing line |
 | --- | --- | --- | --- | --- |
@@ -606,47 +693,912 @@ After each was reverted: `100% tests passed, 0 tests failed out of 20`.
 | F4 | `src/core/HostRules.h` | `ChapterLine` prints any cause that is not empty | logic | `FAIL  any other cause is not printed` |
 | F5 | `assets/reader.js` | the reader no longer marks the chapter it shows | window | `leanbook-linux-book-small`: `FAIL chapter is -1, expected 0` |
 
-Survivors: none. Not run: a mutation of the Windows data-folder hook; the
-Windows fresh-profile test is the check for it.
+Features, A1 to A11:
+
+Commands:
+
+- c1: `cmake --build build && ctest --test-dir build -R 'leanbook-(core|serve)$' --output-on-failure --timeout 120`
+- c2: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-same-book' --output-on-failure --timeout 180`
+- c3: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-place$' --output-on-failure --timeout 180`
+- c4: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-clear-places' --output-on-failure --timeout 180`
+- c5: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-text-options' --output-on-failure --timeout 180`
+- c6: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-drop-not-book' --output-on-failure --timeout 180`
+- c7: `cmake --build build && ctest --test-dir build -R 'leanbook-host-logic' --output-on-failure --timeout 120`
+- c8: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'book-(japanese|fresh)' --output-on-failure --timeout 180`
+- c9: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-tabs' --output-on-failure --timeout 180`
+
+| # | File | Mutation | Command | First failing line |
+| --- | --- | --- | --- | --- |
+| A1 | `src/core/Places.cpp` | the places file keeps more than 1,000 books | c1 | `FAIL  at most 1,000 books are kept, the oldest dropped first` |
+| A2 | `src/core/Places.cpp` | a place 65 elements deep is accepted | c1 | `FAIL  an element path deeper than 64 is refused` |
+| A3 | `src/core/Library.cpp` | the saved place is looked up under the wrong key | c1 | `FAIL  a saved place goes with its book, whatever the file is called` |
+| A4 | `assets/reader.js` | the same book opens twice | c2 | `FAIL launch 1: tabs is 2, expected 1` |
+| A5 | `assets/reader.js` | the reader never sends its place to the host | c3 | `FAIL launch 2: chapter is 0, expected 2` |
+| A6 | `src/linux/LinuxApp.cpp` | Forget all reading positions forgets nothing | c4 | `FAIL launch 2: chapter is 2, expected 0` |
+| A7 | `assets/reader.js` | the text size is ignored | c5 | `FAIL launch 1: paragraph is 18px, expected 1.5 x 18px` |
+| A8 | `src/linux/LinuxApp.cpp` | a dropped file that is not a book is opened | c6 | `FAIL launch 1: status is 'notes.txt could not be opened. This file is not an EPUB book.', expected 'LeanBook opens .epub files.'` |
+| A9 | `src/core/ReaderSettings.h` | a reading option takes any value | c7 | `FAIL  a value or name outside the lists changes nothing` |
+| A10 | `assets/reader.css` | the vertical reading area is left to right again | c8 | `FAIL atStart is 0, expected 1` |
+| A11 | `assets/reader.js` | a tab shown again is reported as a remembered place | c9 | `FAIL launch 1: chapter lines were ['0 open', '0 open', '0 open', '2 contents', '0 place', '2 place', '0 place'], expected ['0 open', '0 open', '0 open', '2 contents', '0 tab', '2 tab', '0 tab']` |
+
+The request guard, G1 to G5:
+
+Commands:
+
+- c1: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'leanbook-(host-logic|linux-guard-|linux-book-hostile)' --output-on-failure --timeout 180`
+
+| # | File | Mutation | Command | First failing line |
+| --- | --- | --- | --- | --- |
+| G1 | `src/linux/RequestGuard.cpp` | the guard lets every request through | c1 | `leanbook-linux-guard-wiring: FAIL the guard did not stop http://127.0.0.1:45729/guard.css; blocked lines were []` |
+| G2 | `src/core/HostRules.h` | a blob of any origin is let through | c1 | `leanbook-host-logic: FAIL  the guard stops every other request` |
+| G3 | `src/linux/LinuxApp.cpp` | a missing guard file is not refused | c1 | `leanbook-linux-guard-missing: FAIL no line saying 'the request guard is missing'` |
+| G4 | `src/linux/LinuxApp.cpp` | a guard that never starts is not refused | c1 | `leanbook-linux-guard-broken: FAIL no line saying 'the request guard did not start'` |
+| G5 | `src/linux/LinuxApp.cpp` | the web view is not told where the guard is | c1 | `leanbook-linux-book-hostile: FAIL no smoke result line` |
+
+Survivors: none. Windows: no mutation was run on the Windows host code;
+the Windows scenario tests run the same reader code.
 
 ### Measurements
 
-CI run 49532291885 at `65dbe76`, on the CI runners named at the top. Step 4
-has changed little yet, so these mostly show how much runners differ: the
-same LeanDoc took 468 ms to its first page here and 821 ms in the reading
-branch's run.
+CI run 49590749395 at `da7f37d`, on the CI runners named at the top.
 
 | System | App | Opened | Window visible | First page | Peak private memory of the tree |
 | --- | --- | --- | --- | --- | --- |
-| Windows | LeanDoc 0.6.1 | small.docx | 56 ms (48 to 67) | 468 ms (447 to 487) | 87.5 MiB (87.3 to 90.1) |
-| Windows | LeanBook | nothing (empty window) | 47 ms (45 to 69) | 400 ms (390 to 429) | 82.4 MiB (82.0 to 85.0) |
-| Windows | LeanBook | small.epub | 57 ms (48 to 70) | 449 ms (440 to 458) | 85.6 MiB (85.2 to 121.7) |
-| Windows | LeanBook | thousand-pages.epub | 53 ms (45 to 63) | 428 ms (405 to 442) | 87.2 MiB (86.6 to 87.8) |
-| Windows | LeanBook | image-heavy.epub | 53 ms (45 to 56) | 514 ms (493 to 541) | 93.8 MiB (90.9 to 95.9) |
-| Linux | LeanDoc 0.6.1 | small.docx | 148 ms (146 to 154) | 546 ms (538 to 557) | 246.1 MiB (241.8 to 248.0) |
-| Linux | LeanBook | nothing (empty window) | 152 ms (144 to 153) | 874 ms (429 to 877) | 212.7 MiB (211.1 to 213.8) |
-| Linux | LeanBook | small.epub | 145 ms (144 to 147) | 933 ms (505 to 962) | 219.9 MiB (217.4 to 223.3) |
-| Linux | LeanBook | thousand-pages.epub | 149 ms (144 to 154) | 957 ms (540 to 963) | 225.7 MiB (223.2 to 227.2) |
-| Linux | LeanBook | image-heavy.epub | 147 ms (142 to 149) | 584 ms (572 to 1003) | 256.3 MiB (250.9 to 257.4) |
+| Windows | LeanDoc 0.6.1 | small.docx | 69 ms (64 to 69) | 601 ms (569 to 639) | 89.0 MiB (87.6 to 93.2) |
+| Windows | LeanBook | nothing (empty window) | 64 ms (56 to 73) | 526 ms (482 to 553) | 82.5 MiB (82.3 to 85.5) |
+| Windows | LeanBook | small.epub | 72 ms (68 to 74) | 595 ms (569 to 607) | 86.2 MiB (85.6 to 88.6) |
+| Windows | LeanBook | thousand-pages.epub | 70 ms (55 to 74) | 582 ms (557 to 626) | 88.2 MiB (87.2 to 90.1) |
+| Windows | LeanBook | image-heavy.epub | 63 ms (54 to 70) | 664 ms (657 to 666) | 94.6 MiB (91.5 to 96.0) |
+| Linux | LeanDoc 0.6.1 | small.docx | 193 ms (189 to 196) | 733 ms (730 to 748) | 243.8 MiB (239.8 to 244.9) |
+| Linux | LeanBook | nothing (empty window) | 194 ms (186 to 197) | 582 ms (558 to 591) | 211.5 MiB (206.9 to 215.8) |
+| Linux | LeanBook | small.epub | 189 ms (187 to 194) | 708 ms (692 to 720) | 223.0 MiB (218.2 to 227.3) |
+| Linux | LeanBook | thousand-pages.epub | 192 ms (189 to 199) | 764 ms (738 to 770) | 230.2 MiB (229.8 to 232.0) |
+| Linux | LeanBook | image-heavy.epub | 194 ms (188 to 195) | 823 ms (818 to 833) | 263.2 MiB (262.1 to 266.7) |
 
-Windows ZIP: 489,555 bytes, against LeanDoc 0.6.1's 1,194,992.
+Windows ZIP: 549,385 bytes, against LeanDoc 0.6.1's 1,194,992.
 
 Against LeanDoc with a small document, LeanBook with the small book:
 
-- Windows: first page 19 ms sooner and the tree 1.9 MiB lower at the
-  median. Miss: the window became visible 1 ms later (57 against 56 ms),
-  with overlapping ranges. One run of the small book peaked at 121.7 MiB;
-  the other four stayed between 85.2 and 86.6 MiB. I have not found why.
-- Linux: window visible 3 ms sooner and the tree 26.2 MiB lower. Miss: the
-  first page took 933 ms at the median against 546 ms. Three of five runs
-  were slow (933, 957, 962 ms); the other two (505, 536 ms) beat every
-  LeanDoc run. The cause is the request filter (see the reading branch).
+- Windows: first page 6 ms sooner and the tree 2.8 MiB lower at the
+  median. Miss: the window became visible 3 ms later (72 against 69 ms),
+  with overlapping ranges (68 to 74 against 64 to 69).
+- Linux: the window 4 ms sooner, the first page 25 ms sooner and the tree
+  20.8 MiB lower. With the guard, no LeanBook run in this table was slow.
+
+What costs most: the image-heavy book, 664 ms to its first page on Windows
+and 94.6 MiB at the median; on Linux 263.2 MiB, 19.4 MiB above LeanDoc with
+its small document, because the first chapter's six pictures are decoded in
+the web process.
+
+### Screenshots
+
+In the `windows` and `linux` artifacts of run 49590749395: `epub2-ncx`
+("Letters from the Orchard" by Wren Abbott), `arabic-rtl` ("حديقة الفانوس"
+by سلمى ناصر) and `japanese-vertical` ("灯台守の手紙" by 青木 澄), each in
+Light and Dark. All three are invented by `tests/fixtures/make_books.py`.
+
+### New strings
+
+All in English; Chinese and Japanese come in step 5. New keys:
+`shortcut.group.tabs`, `shortcut.group.text`, `shortcut.nextTab`,
+`shortcut.previousTab`, `shortcut.closeTab`, `shortcut.tabByPosition`,
+`shortcut.lastTab`, `shortcut.largerText`, `shortcut.smallerText`,
+`shortcut.resetText`, `tabs.label`, `tabs.closeTitle`, `text.*` (20 keys),
+`places.label`, `places.note`, `places.clear`, `places.cleared`,
+`error.notOpened`.
 
 ### Known gaps
 
-- The third-chapter launch is not explained. If it happens again with
-  `--trace-timing`, the chapter lines name what chose the chapter.
-- The rest of step 4: tabs, drag and drop, the remembered place and the
-  button that clears it, the paged view, text options and Find.
-- The slow Linux first pages (see the reading branch); a fix waits for an
-  answer.
+- The paged view and Find come on the next branch.
+- What moved the vertical chapter on the Windows runner was not found. The
+  right-to-left reading area makes the start offset 0, so the move no
+  longer matters, but a real Windows PC has not been tried.
+- In the Linux screenshot of the vertical book, the Japanese comma and full
+  stop sit at the start of the next cell instead of the top right of their
+  own (from step 3).
+
+## 5. Add the paged view and Find across the book
+
+Step 4, second part.
+
+- Branch: `book/paged-find`, head `b1a8bfb`
+- Base: `book/features`
+- Commits:
+  - `3945539` tests only. CI run 49595361498 fails on both systems:
+    `tests/core/FindTests.cpp:16:10: fatal error: core/Find.h: No such file or directory`
+    on Linux and
+    `FindTests.cpp(16,10): error C1083: Cannot open include file: 'core/Find.h': No such file or directory`
+    on Windows. (`08dc6f7`, run 49594530179, was a first try at this commit
+    that took some code with it by mistake; it was replaced before any
+    other commit was built on it.)
+  - `8a76b84` the paged view and Find. CI run 49596691646: Windows failed
+    `leanbook-reader-unit` (the Find cases were checked out with CR LF),
+    `scenario-paged-columns` and `scenario-find`.
+  - `5e5a730` more tests (below), the CR LF fix with `.gitattributes`, and
+    more probe fields. Its run, 49599738908, was cancelled by the next push.
+  - `dcc8831` the page is measured again when the sheet changes size. CI run
+    49602040910: `scenario-paged-columns` fixed; Windows `scenario-find`
+    still failed with the chapter frame 547 px tall.
+  - `46ab40d` the probe reports the frame's and the chapter's heights. CI
+    run 49604199374 green. (`444819b` was the same commit with two step 5
+    files in it by mistake; amended before any other commit was built on
+    it.)
+  - `71b4bb6` the frame is measured again 100, 300 and 1,000 ms after a
+    chapter loads, and the Find test repeats the case. CI run 49606820702:
+    Windows `scenario-find` failed; the probe had run before the later
+    measurements.
+  - `b1a8bfb` the Find test waits for the view to settle (`wait:1500`).
+- CI: run 49608468547 at `b1a8bfb`. Windows x64: 38 of 38 tests passed.
+  Linux x86-64: 42 of 42. Core under sanitizers and fuzzing: 4 of 4, then
+  libFuzzer: `Done 40006 runs in 121 second(s)`, no crash. Core on macOS (no
+  host): 4 of 4.
+
+### What changed and why
+
+**The paged view** (`docs/SPEC.md` section 7). The chapter's own document
+is laid out in CSS columns as tall as the page, and its frame shows one
+page at a time by scrolling that document. Two columns show for horizontal
+text when each column can be at least 280 px wide. Pages run left to
+right, right to left when the chapter is right to left, and downwards in
+vertical text, which has one column. The next page after a chapter's last
+is the next chapter's first, and the previous page before a chapter's
+first is the last page of the chapter before. Keys, the wheel (one page per
+movement), the page buttons and a click in the page's margin turn pages. A
+view moved by a selection or another scroll settles on the nearest page.
+The place is the same as in
+the scrolling view, so a change of view, text size or window keeps it.
+
+WebKit lays out no columns for `column-count: 1` alone, so `column-width`
+is set too.
+
+**Find** (`docs/SPEC.md` section 10). The core reads every chapter of the
+spine in order, as the reader receives it, and keeps only the matches: at
+most 500, with 40 characters of context on each side. Upper and lower case
+match in Latin, Greek and Cyrillic, curly quotes match straight ones, and a
+run of white space matches one space. The reader lists the results under
+each chapter's name; choosing one opens its chapter and finds match number
+N again by the same rules (`assets/find.js`). Both sides pass the cases in
+`tests/fixtures/find-cases.txt`. The match is selected, highlighted with the
+CSS Highlight API, and held a third of the way down the view.
+
+**The frame height on Windows.** In the Windows Find test the chapter frame
+was once 547 px tall when its chapter was 2,545 px. The reader now measures
+the frame again after a chapter loads, and the test waits for the view to
+settle. The cause was not found.
+
+### Tests
+
+- `leanbook-find`: 72 checks of the core's folding, matching, limits and
+  context; the shared cases file.
+- `leanbook-reader-unit`: `find.test.mjs`, the same cases in the reader.
+- Both systems: `scenario-paged`, `scenario-paged-keys` (ends on page 3
+  after three wheel movements), `scenario-paged-snap`,
+  `scenario-paged-chapters`, `scenario-paged-columns`,
+  `scenario-paged-vertical`, `scenario-paged-rtl`, `scenario-find` (opens
+  the thousand-page book a second time; result 30), `scenario-find-paged`,
+  `scenario-find-none`.
+- `leanbook-inspect --find` for a timing of the core alone.
+
+### Mutation results
+
+Run in a Linux container, not on CI. After each was reverted the whole
+suite passed, 42 of 42.
+
+Commands:
+
+- c1: `cmake --build build && ctest --test-dir build -R 'leanbook-find$' --output-on-failure --timeout 120`
+- c2: `cmake --build build && ctest --test-dir build -R 'leanbook-reader-unit' --output-on-failure --timeout 120`
+- c3: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-paged($|-chapters|-keys)' --output-on-failure --timeout 180`
+- c4: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-paged($|-keys)' --output-on-failure --timeout 180`
+- c5: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-paged-chapters' --output-on-failure --timeout 180`
+- c6: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-paged-(rtl|vertical)' --output-on-failure --timeout 180`
+- c7: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-find$' --output-on-failure --timeout 180`
+- c8: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-find' --output-on-failure --timeout 180`
+- c9: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-paged-keys' --output-on-failure --timeout 180`
+- c10: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-paged-snap' --output-on-failure --timeout 180`
+
+| # | File | Mutation | Command | First failing line |
+| --- | --- | --- | --- | --- |
+| B1 | `src/core/Find.cpp` | Greek capitals no longer match small letters in the core | c1 | `FAIL  folding ΑΒΓ ΣΩ αβγ σω gives [ΑΒΓ ΣΩ]` |
+| B2 | `src/core/Find.cpp` | style elements in the body are searched | c1 | `FAIL  seven matches: four, none, two, one; got 8` |
+| B3 | `src/core/Find.cpp` | matches overlap | c1 | `FAIL  matches do not overlap` |
+| B4 | `src/core/Find.cpp` | one result past the limit is kept | c1 | `FAIL  the result limit stops the search and says so` |
+| B5 | `src/core/Find.cpp` | a query over 1,000 bytes is searched | c1 | `FAIL  more than 1,000 bytes are refused` |
+| B6 | `assets/find.js` | the reader no longer folds curly single quotes | c2 | `not ok 1 - queries fold exactly as the core folds them` |
+| B7 | `assets/reader.js` | the column width is left out, as at first | c3 | `FAIL launch 1: chapter is 3, expected 1` |
+| B8 | `assets/reader.js` | a horizontal page turn does not move the chapter's view | c4 | `FAIL launch 1: view moved 0px, expected page 2 x 624px` |
+| B9 | `assets/reader.js` | the page before a chapter's first is the previous chapter's first | c5 | `FAIL launch 1: page 0 of 30, expected the last` |
+| B10 | `assets/reader.js` | Left and Right ignore the book's direction | c6 | `FAIL launch 1: page is 0, expected 1` |
+| B11 | `assets/reader.js` | the view does not move to the result | c7 | `FAIL launch 3: the match is not in view` |
+| B12 | `src/linux/LinuxApp.cpp` | the host ignores find requests | c8 | `FAIL launch 1: findShown is 0, expected 1` |
+| B13 | `assets/reader.js` | one wheel movement can turn more than one page | c9 | `FAIL launch 1: page is 5, expected 3` |
+| B14 | `assets/reader.js` | a page moved by a selection is snapped back | c10 | `FAIL launch 1: page is 0, expected 2` |
+
+Survivors: none now. At `8a76b84` B8, B11, B13 and B14 survived: no test
+checked that a horizontal page turn moved the view, that the result was in
+view, that one wheel movement turned one page, or that a selection's
+scroll snapped back. `5e5a730` adds those checks; B8, B11 and B14 then
+failed, and B13 failed once the three-movement wheel step was put at the
+end of the test, where Home no longer reset the page. B11 was run again at
+`b1a8bfb`, after its line changed, and failed as shown.
+
+### Measurements
+
+CI run 49608468547 at `b1a8bfb`.
+
+| System | App | Opened | Window visible | First page | Peak private memory of the tree |
+| --- | --- | --- | --- | --- | --- |
+| Windows | LeanDoc 0.6.1 | small.docx | 65 ms (64 to 70) | 612 ms (587 to 634) | 88.7 MiB (87.8 to 90.3) |
+| Windows | LeanBook | nothing (empty window) | 61 ms (58 to 85) | 525 ms (513 to 536) | 83.1 MiB (82.4 to 85.8) |
+| Windows | LeanBook | small.epub | 67 ms (59 to 82) | 589 ms (562 to 617) | 86.0 MiB (85.5 to 88.9) |
+| Windows | LeanBook | thousand-pages.epub | 66 ms (59 to 74) | 562 ms (520 to 590) | 88.2 MiB (86.9 to 89.4) |
+| Windows | LeanBook | image-heavy.epub | 63 ms (57 to 71) | 699 ms (659 to 710) | 94.4 MiB (91.8 to 96.9) |
+| Linux | LeanDoc 0.6.1 | small.docx | 156 ms (154 to 164) | 566 ms (556 to 606) | 245.9 MiB (243.5 to 248.3) |
+| Linux | LeanBook | nothing (empty window) | 147 ms (143 to 151) | 458 ms (440 to 464) | 212.6 MiB (208.5 to 214.8) |
+| Linux | LeanBook | small.epub | 147 ms (146 to 164) | 539 ms (531 to 551) | 230.3 MiB (230.2 to 231.4) |
+| Linux | LeanBook | thousand-pages.epub | 149 ms (146 to 150) | 569 ms (551 to 574) | 233.1 MiB (228.7 to 236.7) |
+| Linux | LeanBook | image-heavy.epub | 146 ms (144 to 147) | 636 ms (625 to 643) | 263.0 MiB (262.7 to 266.9) |
+
+Windows ZIP: 568,903 bytes, against LeanDoc 0.6.1's 1,194,992.
+
+Against LeanDoc with a small document, LeanBook with the small book:
+
+- Windows: first page 23 ms sooner and the tree 2.7 MiB lower. Miss: the
+  window became visible 2 ms later (67 against 65 ms), with overlapping
+  ranges (59 to 82 against 64 to 70).
+- Linux: the window 9 ms sooner, the first page 27 ms sooner and the tree
+  15.6 MiB lower.
+
+Find in the core (`leanbook-inspect --find`, in the Linux container): a
+full scan of the thousand-page book took 35 to 50 ms. In CI the probe timed
+the search in `scenario-find` at 31 ms on Linux; it stops at 500 results.
+
+### Screenshots
+
+In the artifacts of run 49608468547: the three books of step 4a in Light
+and Dark, plus `paged` (the thousand-page book, "A Thousand Quiet Pages" by
+Ilse Marrow, in two columns) and `find` (the small book, "The Lantern
+Keeper" by Mara Quill, with result 2 chosen). These are the step 4
+screenshots in the final report.
+
+### New strings
+
+All in English. New keys: `view.*` (8 keys), `page.previous`, `page.next`,
+`page.position`, `find.*` (11 keys), `shortcut.group.pages`,
+`shortcut.nextPage`, `shortcut.previousPage`, `shortcut.lineDown`,
+`shortcut.lineUp`, `shortcut.pageRight`, `shortcut.pageLeft`,
+`shortcut.chapterStart`, `shortcut.chapterEnd`, `shortcut.group.find`,
+`shortcut.find`, `shortcut.nextResult`, `shortcut.previousResult`.
+
+### Known gaps
+
+- Vertical text in the paged view has one column, and its pages run
+  downwards.
+- The Windows frame height (above) is worked round, not explained.
+- Footnotes are followed as links; they do not open in a pop-up.
+
+## 6. Add Simplified Chinese and Japanese, F6 and screen reader names
+
+Step 5.
+
+- Branch: `book/languages`, head `1ef04c3`
+- Base: `book/paged-find`
+- Commits:
+  - `e5d742b` tests only. CI run 49610505375 fails on both systems:
+    `tests/hosts/HostLogicTests.cpp:7:10: fatal error: core/HostText.h: No such file or directory`
+    on Linux and
+    `HostLogicTests.cpp(7,10): error C1083: Cannot open include file: 'core/HostText.h': No such file or directory`
+    on Windows.
+  - `1ef04c3` the languages, the keyboard and the names.
+- CI: run 49612420286 at `1ef04c3`. Windows x64: 45 of 45 tests passed.
+  Linux x86-64: 48 of 48. Core under sanitizers and fuzzing: 4 of 4, then
+  libFuzzer: `Done 52926 runs in 121 second(s)`, no crash. Core on macOS (no
+  host): 4 of 4.
+
+### What changed and why
+
+(`docs/SPEC.md` section 11.)
+
+- **One string table.** `assets/text.js` holds every string in English,
+  Simplified Chinese and Japanese: 145 keys in each, with the same
+  placeholders. The hosts' own strings (the Open dialog, the file type name
+  and the messages shown when the reader cannot start) are the `host.*`
+  keys of the same table. `scripts/host-text.mjs` writes them into the
+  hosts at build time (`src/core/HostText.h`), so there is no second table.
+- **Choosing a language.** Settings offer System, English, 简体中文 and
+  日本語. A change applies in place: open books stay open where they are,
+  and the results of Find are listed again in the new language. The hosts
+  no longer reload the page for it.
+- **Keyboard.** F6 and Shift+F6 move between the toolbar, the tabs, the
+  contents (or the results of Find) and the book. The contents and the
+  results are one Tab stop each; the arrow keys, Home and End move through
+  them.
+- **Screen readers.** Every control has a name. The chapter frame is named
+  by the chapter's title. Text from a book (its title, author, contents and
+  the context of results) carries the book's language. A page turn and a
+  change of text size are announced, and buttons state their keys
+  (`aria-keyshortcuts`).
+- **Windows high contrast.** Under forced colours the controls keep
+  visible borders; the current chapter, result and tab are underlined
+  rather than shown by colour alone; results use the system's highlight
+  colours. The Windows test turns forced colours on through the DevTools
+  protocol (`Emulation.setEmulatedMedia`) when
+  `LEANBOOK_TEST_FORCED_COLORS=1`. WebKitGTK has no forced colours mode.
+
+### Tests
+
+- `leanbook-reader-unit`: every language has every key with the same
+  placeholders; Chinese and Japanese strings are translated apart from
+  names; every key a string names is a listed shortcut, in every language
+  (full-width brackets included).
+- `leanbook-host-logic`: the host strings in each language.
+- Both systems: `scenario-language-zh`, `scenario-language-ja`,
+  `scenario-language-switch`, `scenario-keyboard`, `scenario-announce`,
+  `scenario-names`; Windows also `scenario-high-contrast`.
+
+### Mutation results
+
+Run in a Linux container, not on CI. After each was reverted the whole
+suite passed, 48 of 48.
+
+Commands:
+
+- c1: `cmake --build build && ctest --test-dir build -R 'leanbook-reader-unit' --output-on-failure --timeout 120`
+- c2: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-language-switch' --output-on-failure --timeout 180`
+- c3: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-keyboard' --output-on-failure --timeout 180`
+- c4: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-names' --output-on-failure --timeout 180`
+- c5: `cmake --build build && ctest --test-dir build -R 'leanbook-host-logic' --output-on-failure --timeout 120`
+- c6: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-announce' --output-on-failure --timeout 180`
+- c7: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-(announce|language-zh)' --output-on-failure --timeout 180`
+- c8: `cmake --build build && dbus-run-session -- ctest --test-dir build -R 'scenario-language-zh' --output-on-failure --timeout 180`
+
+| # | File | Mutation | Command | First failing line |
+| --- | --- | --- | --- | --- |
+| C1 | `assets/text.js` | a Japanese string is missing | c1 | `not ok 10 - every language has every key, with the same placeholders` |
+| C2 | `assets/text.js` | a Chinese string is left in English | c1 | `not ok 11 - Chinese and Japanese strings are translated, apart from names` |
+| C3 | `assets/reader.js` | a language change leaves the results of Find in the old language | c2 | `FAIL launch 1: findSummary is '36 results in 4 chapters', without ['件']` |
+| C4 | `assets/reader.js` | choosing a language in Settings changes nothing until a restart | c2 | `FAIL launch 1: the smoke probe failed` |
+| C5 | `assets/reader.js` | Shift+F6 moves forward | c3 | `FAIL launch 1: focusPath is 'themeButton>div:Letters from the Orchard>a:Letter 1>a:Letter 2>docScroller>themeButton>docScroller', expected 'themeButton>div:Letters from the Orchard>a:Letter 1>a:Letter 2>docScroller>a:Letter 2>docScroller'` |
+| C6 | `assets/reader.js` | the contents are not one Tab stop | c3 | `FAIL launch 1: focusPath is 'themeButton>div:Letters from the Orchard>findInput>findInput>docScroller>findInput>docScroller', expected 'themeButton>div:Letters from the Orchard>a:Letter 1>a:Letter 2>docScroller>a:Letter 2>docScroller'` |
+| C7 | `assets/reader.js` | Down does not move through the contents | c3 | `FAIL launch 1: focusPath is 'themeButton>div:Letters from the Orchard>a:Letter 1>a:Letter 1>docScroller>a:Letter 1>docScroller', expected 'themeButton>div:Letters from the Orchard>a:Letter 1>a:Letter 2>docScroller>a:Letter 2>docScroller'` |
+| C8 | `assets/reader.html` | the settings Close button has no name at all | c4 | `FAIL launch 1: unnamed controls: ['<button id="settingsClose" class="panel-button" type="button" aria-keyshortcuts=']` |
+| C9 | `src/core/HostText.h` | the hosts' strings are always English | c5 | `FAIL  the Open dialog's title is in each language` |
+| C10 | `assets/reader.js` | a page turn is not announced | c6 | `FAIL launch 1: announced is '', without ['Page 2 of ']` |
+| C11 | `assets/reader.js` | the frame keeps the name Chapter | c7 | `FAIL launch 1: frameName is 'Chapter', expected '第 1 节'` |
+| C12 | `assets/reader.js` | the contents do not carry the book's language | c8 | `FAIL launch 1: contentsLang is '', expected 'en'` |
+
+Survivors: none. The first C8 (the settings button without
+`aria-label`) survived because the button keeps its `title`, which also
+names it, so it was an equivalent mutation; C8 now takes every name away
+from the settings Close button and fails as shown. The first two forms of
+C9 did not compile (an unused parameter under `-Werror`); the form above
+keeps the parameter in use and fails the test.
+
+### Measurements
+
+CI run 49612420286 at `1ef04c3`.
+
+| System | App | Opened | Window visible | First page | Peak private memory of the tree |
+| --- | --- | --- | --- | --- | --- |
+| Windows | LeanDoc 0.6.1 | small.docx | 68 ms (60 to 84) | 618 ms (569 to 720) | 89.3 MiB (87.7 to 91.9) |
+| Windows | LeanBook | nothing (empty window) | 65 ms (57 to 124) | 570 ms (452 to 755) | 82.9 MiB (82.8 to 86.3) |
+| Windows | LeanBook | small.epub | 101 ms (52 to 126) | 767 ms (508 to 825) | 86.2 MiB (85.9 to 89.1) |
+| Windows | LeanBook | thousand-pages.epub | 86 ms (56 to 118) | 749 ms (480 to 943) | 88.6 MiB (88.0 to 91.6) |
+| Windows | LeanBook | image-heavy.epub | 59 ms (54 to 66) | 580 ms (550 to 607) | 94.0 MiB (91.8 to 130.3) |
+| Linux | LeanDoc 0.6.1 | small.docx | 148 ms (142 to 152) | 551 ms (541 to 560) | 241.5 MiB (240.5 to 243.0) |
+| Linux | LeanBook | nothing (empty window) | 146 ms (143 to 148) | 452 ms (442 to 460) | 220.2 MiB (218.2 to 221.2) |
+| Linux | LeanBook | small.epub | 146 ms (143 to 147) | 542 ms (536 to 548) | 230.5 MiB (224.8 to 235.0) |
+| Linux | LeanBook | thousand-pages.epub | 148 ms (142 to 158) | 578 ms (532 to 583) | 235.9 MiB (232.8 to 239.2) |
+| Linux | LeanBook | image-heavy.epub | 146 ms (142 to 151) | 622 ms (563 to 648) | 266.8 MiB (262.6 to 270.3) |
+
+Windows ZIP: 579,010 bytes, against LeanDoc 0.6.1's 1,194,992.
+
+Against LeanDoc with a small document, LeanBook with the small book:
+
+- Linux: the window 2 ms sooner, the first page 9 ms sooner and the tree
+  11.0 MiB lower.
+- Windows: the tree 3.1 MiB lower. Misses: the window became visible 33 ms
+  later (101 against 68 ms) and the first page 149 ms later (767 against
+  618 ms). The LeanBook ranges in this run are wide (window 52 to 126 ms,
+  first page 508 to 825 ms; the empty window ranged 452 to 755 ms). The
+  next run with this reader, on the packaging branch (run 49643386663), gave
+  71 ms and 569 ms against LeanDoc's 80 ms and 647 ms. I have not found a
+  cause in the code, so the miss stands for this run.
+
+### New strings
+
+Every string is new in Chinese and Japanese; this is the whole table,
+read from `assets/text.js` at `1ef04c3`. No string changed after this
+branch. New English keys on this branch: `settings.language`,
+`language.system`, `language.en`, `language.zh-CN`, `language.ja`,
+`shortcut.nextRegion`, `shortcut.previousRegion`, and the `host.*` keys.
+
+| Key | English | 简体中文 | 日本語 |
+| --- | --- | --- | --- |
+| `app.currentBook` | Current book | 当前图书 | 現在の本 |
+| `app.tagline` | EPUB book reader | EPUB 电子书阅读器 | EPUB 電子書籍リーダー |
+| `toolbar.label` | Reader controls | 阅读器控件 | リーダーの操作 |
+| `theme.system` | System | 跟随系统 | システム |
+| `theme.light` | Light | 浅色 | ライト |
+| `theme.dark` | Dark | 深色 | ダーク |
+| `theme.dim` | Dim | 暗淡 | ほの暗い |
+| `theme.dusk` | Dusk | 黄昏 | 夕暮れ |
+| `theme.systemShown` | System ({theme}) | 跟随系统（{theme}） | システム（{theme}） |
+| `theme.buttonLabel` | Theme: {name}. Activate to change theme. | 主题：{name}。激活以更换主题。 | テーマ：{name}。実行するとテーマを切り替えます。 |
+| `theme.buttonTitle` | Theme: {name} (Ctrl+Shift+T) | 主题：{name}（Ctrl+Shift+T） | テーマ：{name}（Ctrl+Shift+T） |
+| `settings.buttonLabel` | Settings and keyboard shortcuts | 设置和键盘快捷键 | 設定とキーボードショートカット |
+| `settings.buttonTitle` | Settings and shortcuts (Ctrl+/) | 设置和快捷键（Ctrl+/） | 設定とショートカット（Ctrl+/） |
+| `settings.title` | Settings | 设置 | 設定 |
+| `settings.close` | Close settings | 关闭设置 | 設定を閉じる |
+| `settings.closeTitle` | Close (Esc) | 关闭（Esc） | 閉じる（Esc） |
+| `settings.theme` | Theme | 主题 | テーマ |
+| `settings.shortcuts` | Keyboard shortcuts | 键盘快捷键 | キーボードショートカット |
+| `settings.version` | LeanBook {version} | LeanBook {version} | LeanBook {version} |
+| `open.button` | Open | 打开 | 開く |
+| `open.title` | Open a book (Ctrl+O) | 打开图书（Ctrl+O） | 本を開く（Ctrl+O） |
+| `empty.title` | Read EPUB books without a library or an account. | 无需书库或账户，即可阅读 EPUB 图书。 | ライブラリもアカウントも不要で EPUB の本を読めます。 |
+| `empty.message` | Open an .epub file to read it here. LeanBook does not run scripts in a book or fetch anything the book points to. | 打开 .epub 文件即可在此阅读。LeanBook 不会运行书中的脚本，也不会获取书中指向的任何内容。 | .epub ファイルを開くと、ここで読めます。LeanBook は本の中のスクリプトを実行せず、本が指し示すものを取得しません。 |
+| `empty.openButton` | Open a book | 打开图书 | 本を開く |
+| `contents.label` | Contents | 目录 | 目次 |
+| `contents.title` | Contents | 目录 | 目次 |
+| `contents.hide` | Hide contents | 隐藏目录 | 目次を隠す |
+| `contents.show` | Show contents | 显示目录 | 目次を表示 |
+| `contents.untitled` | Section {number} | 第 {number} 节 | セクション {number} |
+| `book.label` | Book | 图书 | 本 |
+| `chapter.frameTitle` | Chapter | 章节 | 章 |
+| `chapter.navLabel` | Chapters | 章节 | 章 |
+| `chapter.previous` | Previous chapter | 上一章 | 前の章 |
+| `chapter.next` | Next chapter | 下一章 | 次の章 |
+| `chapter.position` | Section {current} of {total} | 第 {current} 节，共 {total} 节 | セクション {current} / {total} |
+| `chapter.numbered` | Section {number} | 第 {number} 节 | セクション {number} |
+| `chapter.broken` | LeanBook could not read all of {name} and shows the part it could read. File: | LeanBook 无法读取 {name} 的全部内容，现显示能读取的部分。文件： | LeanBook は {name} をすべて読み取れなかったため、読み取れた部分を表示しています。ファイル： |
+| `chapter.missing` | LeanBook cannot show {name}. The book does not contain it in a form LeanBook can show. File: | LeanBook 无法显示 {name}。书中没有 LeanBook 能够显示的该部分。文件： | LeanBook は {name} を表示できません。この本には LeanBook が表示できる形で含まれていません。ファイル： |
+| `notice.fixedLayout` | This book has fixed pages. LeanBook shows them as flowing text, so they may look different from the printed layout. | 此书为固定版式。LeanBook 将其显示为流式文字，因此可能与印刷版式不同。 | この本は固定レイアウトです。LeanBook はリフローする文章として表示するため、印刷時のレイアウトと異なることがあります。 |
+| `notice.contentsTruncated` | This book's contents list is very long. LeanBook shows the first 20,000 entries. | 此书的目录非常长。LeanBook 只显示前 20,000 个条目。 | この本の目次は非常に長いため、LeanBook は最初の 20,000 項目だけを表示します。 |
+| `error.title` | This book cannot be opened. | 无法打开此书。 | この本を開けません。 |
+| `error.drm` | It is protected by DRM. LeanBook does not open protected books. | 此书受 DRM 保护。LeanBook 不打开受保护的图书。 | DRM で保護されています。LeanBook は保護された本を開きません。 |
+| `error.not-a-book` | This file is not an EPUB book. | 此文件不是 EPUB 图书。 | このファイルは EPUB の本ではありません。 |
+| `error.compression-ratio` | Its files are compressed far more than a book's would be, as in a ZIP bomb, so LeanBook does not unpack them. | 其中文件的压缩程度远超普通图书，类似 ZIP 炸弹，因此 LeanBook 不会解压。 | 中のファイルが本ではありえないほど圧縮されており（ZIP 爆弾のように）、LeanBook は展開しません。 |
+| `error.book-too-large` | It would expand past the 4 GiB LeanBook allows for one book. | 解压后将超过 LeanBook 允许单本图书使用的 4 GiB。 | 展開すると、LeanBook が 1 冊に認める 4 GiB を超えます。 |
+| `error.too-large` | The file is larger than the 2 GiB LeanBook allows. | 文件大于 LeanBook 允许的 2 GiB。 | ファイルが LeanBook の上限 2 GiB を超えています。 |
+| `error.too-many-entries` | It contains more files than the 20,000 LeanBook allows. | 其中包含的文件超过 LeanBook 允许的 20,000 个。 | LeanBook の上限 20,000 個を超えるファイルが含まれています。 |
+| `error.read-failed` | LeanBook could not read the file. | LeanBook 无法读取此文件。 | LeanBook はファイルを読み取れませんでした。 |
+| `error.empty-spine` | It has no chapters to show. | 其中没有可显示的章节。 | 表示できる章がありません。 |
+| `error.damaged` | The file is damaged or is not a valid EPUB book. | 文件已损坏，或不是有效的 EPUB 图书。 | ファイルが壊れているか、有効な EPUB の本ではありません。 |
+| `error.openAnother` | Open another book | 打开其他图书 | 別の本を開く |
+| `shortcut.open` | Open a book | 打开图书 | 本を開く |
+| `shortcut.nextChapter` | Next chapter | 下一章 | 次の章 |
+| `shortcut.previousChapter` | Previous chapter | 上一章 | 前の章 |
+| `shortcut.back` | Back after following a link | 跟随链接后返回 | リンク先から戻る |
+| `shortcut.group.reading` | Reading | 阅读 | 読書 |
+| `shortcut.theme` | Change the theme | 更换主题 | テーマを切り替える |
+| `shortcut.settings` | Settings and shortcuts | 设置和快捷键 | 設定とショートカット |
+| `shortcut.closePanel` | Close the settings panel | 关闭设置面板 | 設定パネルを閉じる |
+| `shortcut.group.general` | General | 常规 | 全般 |
+| `shortcut.group.tabs` | Tabs | 标签页 | タブ |
+| `shortcut.group.text` | Text | 文字 | 文字 |
+| `shortcut.nextTab` | Next tab | 下一个标签页 | 次のタブ |
+| `shortcut.previousTab` | Previous tab | 上一个标签页 | 前のタブ |
+| `shortcut.closeTab` | Close the tab | 关闭标签页 | タブを閉じる |
+| `shortcut.tabByPosition` | Go to a tab by position | 按位置转到标签页 | 位置を指定してタブに移動 |
+| `shortcut.lastTab` | Go to the last tab | 转到最后一个标签页 | 最後のタブに移動 |
+| `shortcut.largerText` | Larger text | 放大文字 | 文字を大きく |
+| `shortcut.smallerText` | Smaller text | 缩小文字 | 文字を小さく |
+| `shortcut.resetText` | Text size back to 100% | 文字大小恢复为 100% | 文字サイズを 100% に戻す |
+| `tabs.label` | Open books | 已打开的图书 | 開いている本 |
+| `tabs.closeTitle` | Close (Ctrl+W) | 关闭（Ctrl+W） | 閉じる（Ctrl+W） |
+| `text.label` | Text | 文字 | 文字 |
+| `text.size` | Text size | 文字大小 | 文字サイズ |
+| `text.smaller` | Smaller text | 缩小文字 | 文字を小さく |
+| `text.smallerTitle` | Smaller text (Ctrl+-) | 缩小文字（Ctrl+-） | 文字を小さく（Ctrl+-） |
+| `text.larger` | Larger text | 放大文字 | 文字を大きく |
+| `text.largerTitle` | Larger text (Ctrl++) | 放大文字（Ctrl++） | 文字を大きく（Ctrl++） |
+| `text.reset` | Reset | 重置 | リセット |
+| `text.resetTitle` | 100% (Ctrl+0) | 100%（Ctrl+0） | 100%（Ctrl+0） |
+| `text.sizeNow` | Text size {percent}% | 文字大小 {percent}% | 文字サイズ {percent}% |
+| `text.lineSpacing` | Line spacing | 行距 | 行間 |
+| `text.bookSpacing` | The book's own | 图书自带 | 本の設定 |
+| `text.pageWidth` | Page width | 版面宽度 | ページ幅 |
+| `text.narrow` | Narrow | 窄 | 狭い |
+| `text.medium` | Medium | 中 | 標準 |
+| `text.wide` | Wide | 宽 | 広い |
+| `text.full` | Full | 全宽 | 全幅 |
+| `text.font` | Font | 字体 | フォント |
+| `text.bookFont` | The book's | 图书自带 | 本の設定 |
+| `text.serif` | Serif | 衬线体 | セリフ体 |
+| `text.sans` | Sans-serif | 无衬线体 | サンセリフ体 |
+| `places.label` | Reading positions | 阅读位置 | 読書位置 |
+| `places.note` | LeanBook remembers where you stopped in each book, on this computer only. It keeps no text from the books. | LeanBook 会记住你在每本书中读到的位置，只保存在这台电脑上，不保存书中的任何文字。 | LeanBook は本ごとに読みかけの位置を記憶します。保存先はこのコンピューターだけで、本の文章は保存しません。 |
+| `places.clear` | Forget all reading positions | 清除所有阅读位置 | すべての読書位置を消去 |
+| `places.cleared` | LeanBook forgot all reading positions. | LeanBook 已清除所有阅读位置。 | LeanBook はすべての読書位置を消去しました。 |
+| `error.notOpened` | {name} could not be opened. | 无法打开 {name}。 | {name} を開けませんでした。 |
+| `view.label` | View | 视图 | 表示 |
+| `view.layout` | Layout | 布局 | レイアウト |
+| `view.scroll` | Scrolling | 滚动 | スクロール |
+| `view.paged` | Pages | 分页 | ページ |
+| `view.columns` | Columns | 栏数 | 段組み |
+| `view.oneColumn` | One | 一栏 | 1 段 |
+| `view.twoColumns` | Two | 两栏 | 2 段 |
+| `view.columnsNote` | Two columns show in the paged view when the window is wide enough. Vertical text has one. | 窗口足够宽时，分页视图显示两栏。竖排文字只有一栏。 | ウィンドウが十分に広いとき、ページ表示は 2 段になります。縦書きは 1 段です。 |
+| `page.previous` | Previous page | 上一页 | 前のページ |
+| `page.next` | Next page | 下一页 | 次のページ |
+| `page.position` | Page {page} of {pages} | 第 {page} 页，共 {pages} 页 | {page} / {pages} ページ |
+| `find.label` | Find in book | 在书中查找 | 本の中を検索 |
+| `find.title` | Find in book (Ctrl+F) | 在书中查找（Ctrl+F） | 本の中を検索（Ctrl+F） |
+| `find.searching` | Finding… | 正在查找… | 検索中… |
+| `find.none` | Nothing found. | 没有找到。 | 見つかりませんでした。 |
+| `find.oneResult` | 1 result | 1 个结果 | 1 件 |
+| `find.results` | {count} results | {count} 个结果 | {count} 件 |
+| `find.oneChapter` | in 1 chapter | 位于 1 个章节 | 1 章 |
+| `find.chapters` | in {count} chapters | 位于 {count} 个章节 | {count} 章 |
+| `find.summary` | {results} {chapters} | {results}，{chapters} | {chapters}で {results} |
+| `find.truncated` | Only the first {count} results are listed. | 只列出前 {count} 个结果。 | 最初の {count} 件だけを表示しています。 |
+| `find.notShown` | That result is no longer in the chapter. | 该结果已不在此章节中。 | その結果はこの章にもうありません。 |
+| `shortcut.group.pages` | Pages and scrolling | 翻页和滚动 | ページとスクロール |
+| `shortcut.nextPage` | Next page, or down a screen | 下一页，或向下滚动一屏 | 次のページ、または 1 画面下へ |
+| `shortcut.previousPage` | Previous page, or up a screen | 上一页，或向上滚动一屏 | 前のページ、または 1 画面上へ |
+| `shortcut.lineDown` | Next page, or down a line | 下一页，或向下滚动一行 | 次のページ、または 1 行下へ |
+| `shortcut.lineUp` | Previous page, or up a line | 上一页，或向上滚动一行 | 前のページ、または 1 行上へ |
+| `shortcut.pageRight` | The page to the right | 右侧的页面 | 右のページ |
+| `shortcut.pageLeft` | The page to the left | 左侧的页面 | 左のページ |
+| `shortcut.chapterStart` | Start of the chapter | 章节开头 | 章の先頭 |
+| `shortcut.chapterEnd` | End of the chapter | 章节末尾 | 章の末尾 |
+| `shortcut.group.find` | Find | 查找 | 検索 |
+| `shortcut.find` | Find in book | 在书中查找 | 本の中を検索 |
+| `shortcut.nextResult` | Next result | 下一个结果 | 次の結果 |
+| `shortcut.previousResult` | Previous result | 上一个结果 | 前の結果 |
+| `settings.language` | Language | 语言 | 言語 |
+| `language.system` | System | 跟随系统 | システム |
+| `language.en` | English | English | English |
+| `language.zh-CN` | 简体中文 | 简体中文 | 简体中文 |
+| `language.ja` | 日本語 | 日本語 | 日本語 |
+| `shortcut.nextRegion` | Next part of the window | 下一个窗口区域 | 次の領域 |
+| `shortcut.previousRegion` | Previous part of the window | 上一个窗口区域 | 前の領域 |
+| `host.openTitle` | Open a book | 打开图书 | 本を開く |
+| `host.epubFilter` | EPUB books | EPUB 图书 | EPUB の本 |
+| `host.notBook` | LeanBook opens .epub files. | LeanBook 只打开 .epub 文件。 | LeanBook が開くのは .epub ファイルです。 |
+| `host.guardTitle` | LeanBook could not start its request guard. | LeanBook 无法启动其请求防护。 | LeanBook はリクエストガードを起動できませんでした。 |
+| `host.guardDetail` | Without it LeanBook shows no book. Installing LeanBook again puts it back. | 没有它，LeanBook 不会显示任何图书。重新安装 LeanBook 即可恢复。 | これがないと LeanBook は本を表示しません。LeanBook を再インストールすると元に戻ります。 |
+| `host.webviewMissing` | LeanBook needs the Microsoft Edge WebView2 Runtime, and it could not start. | LeanBook 需要 Microsoft Edge WebView2 Runtime，但它无法启动。 | LeanBook には Microsoft Edge WebView2 Runtime が必要ですが、起動できませんでした。 |
+
+### Known gaps
+
+- WebKitGTK has no forced colours mode, so high contrast is Windows only,
+  and on Windows it was tested by emulation, not under a real high
+  contrast theme.
+- No screen reader has been used with LeanBook yet.
+- The Chinese and Japanese strings have not been read by a native speaker.
+- LeanBook ships no Chinese or Japanese font and uses the system's. A
+  Linux system without one shows boxes for those books (seen in step 3).
+
+## 7. Package LeanBook: Windows ZIP and installer, Store MSIX, .deb and AppImage
+
+Step 6.
+
+- Branch: `book/packaging`, head `921df6d`
+- Base: `book/languages`
+- Commits:
+  - `29dc80a` tests only. CI run 49614824464 fails on both systems at
+    `leanbook-release-policy`:
+    `Error: ENOENT: no such file or directory, open '.../packaging/linux/io.github.abooodbah.leanbook.metainfo.xml.in'`
+    (`tests/policy/check-release.mjs:32`).
+  - `d9ad9ab` the packages. CI run 49640804539 green on its first push:
+    Windows 46 of 46, Linux 49 of 49 and the 8 package-time tests.
+  - `0282af2` the .deb and the AppImage in clean containers, as LeanDoc
+    tests them.
+  - `0cd8cbb` progress notes. CI run 49643386663 green, with all four
+    container jobs.
+  - `921df6d` the AppImage's override of the assets folder removed. W5
+    (below) showed that the line did nothing: the program already finds the
+    assets beside itself before `/usr/share/leanbook/assets`.
+- CI: run 49698992621 at `921df6d`. Windows x64: 46 of 46 tests passed.
+  Linux x86-64: 49 of 49, then the 8 tests the package script runs. Core
+  under sanitizers and fuzzing: 4 of 4, then libFuzzer:
+  `Done 54163 runs in 121 second(s)`, no crash. Core on macOS (no host): 4
+  of 4. The .deb in a clean Ubuntu 24.04, and the AppImage in clean Ubuntu
+  24.04, Fedora 45 and Arch Linux: all passed. The release job was skipped,
+  as on every branch.
+
+### What changed and why
+
+(`docs/SPEC.md` section 12.) Copied from LeanDoc 0.6.1's workflows and
+scripts, renamed, and cut down to what LeanBook needs.
+
+- **Windows ZIP** (`LeanBook-v0.1.0-windows-x64.zip`): `cmake --install`
+  makes the layout; `scripts/package-release.ps1` adds `INSTALL.txt` and
+  the installer and writes a reproducible ZIP (sorted entries, one fixed
+  time stamp) with its `.sha256`. The signing option was removed.
+- **Installer**: `installer\install.ps1` installs for the current user in
+  `%LOCALAPPDATA%\Programs\LeanBook` with no administrator rights, offers
+  LeanBook for `.epub` in Open With and Default Apps through the
+  `LeanBook.Book` ProgID, whose command is `"LeanBook.exe" -- "%1"`, and
+  takes the default only when no other app owns `.epub`. It never writes
+  UserChoice. `uninstall.ps1` removes all of it.
+- **Microsoft Store MSIX**: made from the ZIP without the installer, with
+  the `.epub` association and a `leanbook.exe` command alias. CI signs a
+  test copy with a throwaway certificate, installs it, starts it from the
+  Start menu, the alias and the file type, and removes it. The identity
+  values are placeholders until the Partner Center values are set as
+  repository variables. `store-msix.yml` runs only for a version tag or by
+  hand, makes its own sample book, and uploads nothing to the Store. The
+  30 logo images were drawn again from LeanBook's mark.
+- **Debian package**: CPack, with GTK 4 and WebKitGTK 6.0 found by
+  `dpkg-shlibdeps`; the program, the request guard in
+  `/usr/lib/leanbook/web-process-extension/`, the assets, a desktop file
+  for `application/epub+zip`, AppStream metadata and icons.
+- **AppImage**: LeanBook only, using the system's GTK 4 and WebKitGTK 6.0.
+  `AppRun` checks for them and for glibc 2.38 or newer, and names the
+  packages to install, on standard error and in a desktop dialog. The
+  AppImage tool and the type2 runtime (20251108) are downloaded from pinned
+  addresses and checked against pinned SHA-256 digests.
+- **Release**: only a pushed version tag runs the release job. It checks
+  every file and its checksum, attests their build provenance
+  (`actions/attest-build-provenance`, pinned by commit) and creates a draft
+  GitHub Release with `docs/releases/vX.md` as its text. Nothing publishes
+  from a branch or a merge, and nothing deploys a site.
+- **Notices**: the AppImage runtime is listed with its licence (MIT), and
+  what it links statically: musl, libfuse (LGPL-2.1), squashfuse, zstd and
+  zlib.
+
+### Tests
+
+- `leanbook-release-policy` (`tests/policy/check-release.mjs`): one version
+  in `package.json`, the AppStream file and the installer; one `.epub`
+  association with the same command in every package; every licence file
+  credited and the AppImage runtime's digest in the notices; the release
+  job runs for a tag only, attests a pinned action and makes a draft; no
+  workflow deploys a site or submits to a store.
+- `tests/hosts/Test-WindowsPackage.ps1`: the ZIP's files, a book opened
+  from the extracted ZIP, `install.ps1 -ValidateOnly`, the install, the
+  Open With and Default Apps entries and the open command, a book opened
+  the way Explorer starts it, and an uninstall that leaves the registry
+  and the files as they were.
+- `store/msix/Test-StorePackage.ps1`: install; the Start menu entry starts
+  LeanBook; the alias and the file type each open the sample book, found
+  by its title in the window; then removal.
+- `tests/hosts/Test-DebianPackage.sh`: name, architecture, the discovered
+  GTK and WebKitGTK dependencies, every file, nothing outside `/usr`, the
+  checksum, `desktop-file-validate` and `appstreamcli validate`.
+- `tests/hosts/Test-LinuxPackages.sh`: on the runner, install the .deb,
+  open a book, check that the installed guard stops every request, remove
+  it and check nothing is left; then open the book with the AppImage.
+- `tests/hosts/Test-DebLifecycle.sh` (clean Ubuntu 24.04) and
+  `tests/hosts/Test-AppImageLifecycle.sh` (clean Ubuntu 24.04, Fedora 45
+  and Arch Linux): the AppImage first without GTK and WebKitGTK, then with
+  an old glibc reported, then with the libraries through its FUSE mount
+  and extracted, then beside another version's `reader.html`, then five
+  timed first pages.
+
+### Mutation results
+
+P and L were run in a Linux container, not on CI; after each was reverted
+the release policy printed `Release policy: no problems` and
+`scripts/package-linux.sh` passed. W ran on CI, on the scratch branch
+`book/scratch-mutations-6`, one mutation per run, W1 to W4 on top of
+`d9ad9ab` and W5 to W7 on top of the commit named.
+
+Commands: policy is `node tests/policy/check-release.mjs`; linux is
+`bash scripts/package-linux.sh` (build, tests, CPack and
+`Test-DebianPackage.sh`).
+
+| # | File | Mutation | Command | First failing line |
+| --- | --- | --- | --- | --- |
+| P1 | `installer/install.ps1` | `$Extensions = @('.epub')` → `$Extensions = @('.epub', '.zip')` | policy | `installer/install.ps1 does not handle exactly .epub` |
+| P2 | `packaging/linux/io.github.abooodbah.leanbook.desktop` | `MimeType=application/epub+zip;` → `MimeType=application/epub+zip;application/zip;` | policy | `the desktop file does not offer exactly application/epub+zip` |
+| P3 | `packaging/linux/io.github.abooodbah.leanbook.metainfo.xml.in` | `<release version="0.1.0"` → `<release version="0.1.1"` | policy | `the newest AppStream release is 0.1.1, not 0.1.0` |
+| P4 | `installer/install.ps1` | the open command without ` -- ` before the path | policy | `install.ps1 does not open a book with a double dash and the path` |
+| P5 | `store/msix/AppxManifest.template.xml` | `Parameters="-- &quot;%1&quot;"` → `Parameters="&quot;%1&quot;"` | policy | `the MSIX opens a book without the double dash` |
+| P6 | `store/msix/AppxManifest.template.xml` | a second file type, `.zip`, added after `.epub` | policy | `the MSIX manifest does not associate exactly .epub` |
+| P7 | `.github/workflows/build.yml` | `--draft \` removed | policy | `build.yml makes a release that is not a draft` |
+| P8 | `.github/workflows/build.yml` | `if: startsWith(github.ref, 'refs/tags/v') && github.event_name == '...` → `if: github.event_name == 'push'` | policy | `the release job does not run for a pushed version tag only` |
+| P9 | `.github/workflows/build.yml` | `actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab65...` → `actions/attest-build-provenance@v3` | policy | `the release job does not attest a pinned build` |
+| P10 | `scripts/package-appimage.sh` | `runtime_sha256="2` → `runtime_sha256="3` | policy | `THIRD_PARTY_NOTICES.md does not give the pinned AppImage runtime digest` |
+| P11 | `.github/workflows/store-msix.yml` | `pages: write` added to its permissions | policy | `store-msix.yml deploys a site` |
+| L1 | `cmake/Packaging.cmake` | the desktop file's install rule removed | linux | `Debian package is missing ./usr/share/applications/io.github.abooodbah.leanbook.desktop` |
+| L2 | `cmake/Hosts.cmake` | the request guard's install rule removed | linux | `Debian package is missing ./usr/lib/leanbook/web-process-extension/libleanbook-request-guard.so` |
+| L3 | `cmake/Packaging.cmake` | `set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS ON)` → `set(CPACK_DEBIAN_PACKAGE_SHLIBDEPS OFF)` | linux | `GTK 4 runtime dependency was not discovered:` |
+
+| # | File | Mutation | CI run | First failing line |
+| --- | --- | --- | --- | --- |
+| W1 | `installer/uninstall.ps1` | the line that removes LeanBook's Open With value removed | 49642775472, Windows | `Test-WindowsPackage.ps1:127`: `Uninstalling left changes: ... HKCU\Software\Classes\.epub\OpenWithProgids` |
+| W2 | `installer/install.ps1` | the Default Apps file association not written | 49648789769, Windows | `Test-WindowsPackage.ps1:114`: `Cannot find path 'HKCU:\Software\LeanBook\Capabilities\FileAssociations' because it does not exist.` |
+| W3 | `cmake/Packaging.cmake` | the inspection tool left out of the install | 49652512053, Windows | `package-release.ps1:54`: `Required release payload file is missing: D:\a\leanbook\leanbook\dist\tools\leanbook-inspect.exe` |
+| W4 | `store/msix/AppxManifest.template.xml` | the alias renamed `leanbook-mutated.exe` | 49654079572, Windows | `Test-StorePackage.ps1:165`: `The alias C:\Users\runneradmin\AppData\Local\Microsoft\WindowsApps\leanbook.exe was not created.` |
+| W5 | `packaging/appimage/AppRun` | `export LEANBOOK_ASSETS_DIR` removed (on `0cd8cbb`) | 49655675408, all jobs | survived: every job passed |
+| W6 | `packaging/appimage/AppRun` | the check for the system libraries removed (on `0cd8cbb`) | 49657517362, the three AppImage containers | `Test-AppImageLifecycle.sh`: `The message does not give: sudo dnf install gtk4 webkitgtk6.0` (Fedora; the same for the apt and pacman hints) |
+| W7 | `src/linux/LinuxApp.cpp` | the program no longer looks for assets in `../share/leanbook/assets` beside itself (on `921df6d`) | 49698999865, Linux | `Test-LinuxPackages.sh`: `The AppImage did not show the book: LeanBook Linux smoke: FAIL: timed out before the reader showed its page` |
+
+Survivors: W5. It was an equivalent mutation. `AppRun` set
+`LEANBOOK_ASSETS_DIR` to the AppImage's own assets, with a comment saying
+the program would otherwise read `/usr/share/leanbook/assets` first. That
+was wrong: `FindAssetRoot` in `src/linux/LinuxApp.cpp` tries the assets
+beside the program before `/usr/share`, so the AppImage finds its own copy
+either way, and the container test with another version's `reader.html` in
+`/usr/share` passed without the line. `921df6d` removes the line and the
+wrong comment. W7 mutates the lookup that does the work instead.
+
+### Measurements
+
+CI run 49643386663 at `0cd8cbb`. The only later change on this branch is
+the AppImage's start script.
+
+| System | App | Opened | Window visible | First page | Peak private memory of the tree |
+| --- | --- | --- | --- | --- | --- |
+| Windows | LeanDoc 0.6.1 | small.docx | 80 ms (75 to 85) | 647 ms (599 to 655) | 87.7 MiB (87.5 to 90.3) |
+| Windows | LeanBook | nothing (empty window) | 72 ms (59 to 98) | 530 ms (510 to 569) | 84.6 MiB (83.6 to 86.5) |
+| Windows | LeanBook | small.epub | 71 ms (70 to 79) | 569 ms (556 to 599) | 86.6 MiB (85.8 to 91.6) |
+| Windows | LeanBook | thousand-pages.epub | 69 ms (59 to 75) | 579 ms (568 to 610) | 90.8 MiB (89.1 to 91.6) |
+| Windows | LeanBook | image-heavy.epub | 70 ms (70 to 75) | 740 ms (717 to 742) | 94.5 MiB (92.1 to 97.0) |
+| Linux | LeanDoc 0.6.1 | small.docx | 135 ms (134 to 187) | 512 ms (475 to 560) | 239.0 MiB (237.8 to 243.8) |
+| Linux | LeanBook | nothing (empty window) | 146 ms (138 to 159) | 435 ms (434 to 459) | 220.2 MiB (215.6 to 220.5) |
+| Linux | LeanBook | small.epub | 133 ms (130 to 147) | 519 ms (499 to 560) | 229.3 MiB (226.2 to 233.6) |
+| Linux | LeanBook | thousand-pages.epub | 150 ms (144 to 152) | 592 ms (582 to 609) | 233.4 MiB (231.6 to 236.1) |
+| Linux | LeanBook | image-heavy.epub | 145 ms (142 to 148) | 667 ms (614 to 670) | 267.1 MiB (261.4 to 271.4) |
+
+Windows ZIP: 865,322 bytes, against LeanDoc 0.6.1's 1,194,992. It now holds
+the installer, `INSTALL.txt` and `tools\leanbook-inspect.exe` (553,984
+bytes before compression) as well as the program (`LeanBook.exe` 711,680
+bytes, `WebView2Loader.dll` 164,192). The .deb is 476,840 bytes and the
+AppImage 1,419,768 bytes.
+
+Against LeanDoc with a small document, LeanBook with the small book:
+
+- Windows: the window 9 ms sooner, the first page 78 ms sooner and the tree
+  1.1 MiB lower at the median.
+- Linux: the window 2 ms sooner and the tree 9.7 MiB lower. Miss: the first
+  page took 519 ms against 512 ms, 7 ms later at the median, with
+  overlapping ranges (499 to 560 against 475 to 560).
+
+The AppImage's first page in the clean containers (`rendered`, from the
+start of the program; five runs after the libraries were installed, in
+run 49643386663): Ubuntu 24.04 622 ms (601 to 670), Fedora 45 513 ms (475
+to 533), Arch Linux 925 ms (916 to 948).
+
+What costs most in the ZIP: `LeanBook.exe` and the inspection tool. The
+tool is there for people who want to see what the core reads from a book;
+leaving it out would save its share of the ZIP.
+
+### Known gaps
+
+- The Windows programs are not signed.
+- The MSIX identity values are placeholders until the Partner Center
+  values are set as repository variables; nothing was submitted.
+- The AppImage runtime links libfuse statically, which is LGPL-2.1, as
+  LeanDoc's does. Whether that is acceptable is your call.
+- The AppStream file carries one release, 0.1.0, dated 2026-12-15, marked
+  as a development release. It needs the real date when 0.1.0 is tagged.
+- The installer and the MSIX were tested on the Windows runner only, not
+  on a PC, and opening a book from Explorer was tested by running the
+  registered command, not by a double click.
+
+## 8. Write the README, changelog, 0.1.0 release notes and a draft site
+
+Step 7.
+
+- Branch: `book/docs`, head `f02dc97`
+- Base: `book/packaging`
+- Commits (rebased onto `921df6d` after it was pushed; the earlier runs
+  name the commits as they were):
+  - `e0a7f6a` tests only (was `a8e94fc`). CI run 49655742431 fails on both
+    systems at `leanbook-docs-policy`: `CHANGELOG.md is missing`.
+  - `f0f9784` the docs (was `cb42a59`). CI run 49656931762: Linux and the
+    four container jobs passed; Windows failed `leanbook-docs-policy`, with
+    `docs/releases/v0.1.0.md does not start with "# LeanBook v0.1.0"`
+    first: the Windows checkout gives the Markdown files CR LF line ends.
+  - `f02dc97` the docs check reads files with plain line ends. Checked
+    first on a copy of the tree with CR LF line ends: the old check found
+    33 problems there, the new one none.
+- CI: run 49698995087 at `f02dc97`. Windows x64: 47 of 47 tests passed.
+  Linux x86-64: 50 of 50, then the 9 tests the package script runs. Core
+  under sanitizers and fuzzing: 4 of 4, then libFuzzer:
+  `Done 46378 runs in 121 second(s)`, no crash. Core on macOS (no host): 4
+  of 4. The four container jobs passed. The release job was skipped.
+
+### What changed and why
+
+- **README**: what LeanBook opens and does not do, reading, the key table,
+  languages and accessibility, safety and privacy with the privacy policy,
+  installing, checking a download, uninstalling, the measured footprint,
+  building from source, a project map and the licence. The Linux build
+  commands were run in a fresh build folder; they built, and 8 of 9 tests
+  passed before the docs existed (the 9th was the docs check).
+- **`CHANGELOG.md`**: one entry, 0.1.0, not released yet.
+- **`docs/releases/v0.1.0.md`**: the draft release notes, which the release
+  job uses as the text of the draft release. The release files, what was
+  tested, the known gaps, installing, signing and privacy.
+- **`site/`**: a draft page with the Lean family look. It runs no script,
+  loads nothing from another host, and carries `noindex` and a
+  `robots.txt` that keeps search engines out. Its pictures are CI captures
+  of generated books from run 49643386663. Nothing in the repository
+  publishes it: `check-release.mjs` refuses a workflow that deploys a site,
+  and `check-docs.mjs` refuses a `CNAME` or `.nojekyll`. GitHub Pages is
+  not set up for the repository (the API reports `has_pages: false`).
+- **Numbers**: every measured number in these files (with ms, MiB or
+  bytes) is in `docs/measurements.json`, which
+  `scripts/docs-measurements.mjs` writes from the files of CI run
+  49643386663. They give LeanBook's own results only: the README ships in
+  every package, and no shipped file names LeanDoc. The comparison is here.
+- `installer/README.md` named a `scripts\build.ps1` that LeanBook does not
+  have; it now names the `cmake --install` command.
+
+### Tests
+
+`leanbook-docs-policy` (`tests/policy/check-docs.mjs`, adapted from
+LeanDoc's `site/validate.mjs`): the files exist and agree with
+`package.json`; they name only the release files the release job makes;
+every measured number is in `docs/measurements.json`; the README's keys are
+exactly the reader's shortcut table; the site's structure, alt text and real
+picture sizes, nothing loaded from another host, `noindex`, every asset
+used and its source listed; no `CNAME`; no em or en dashes, none of the
+banned words, and headings in sentence case.
+
+The site was also looked at in Chromium at 1280 and 390 px wide, light and
+dark: no sideways scrolling, the fonts load, and no request leaves the
+page.
+
+### Mutation results
+
+Run in a Linux container, not on CI. Command for each:
+`node tests/policy/check-docs.mjs`. After each was reverted:
+`Docs policy: no problems`.
+
+| # | File | Mutation | First failing line |
+| --- | --- | --- | --- |
+| E1 | `README.md` | the Windows small book's first page changed from 569 ms to 571 ms | `README.md gives 571 ms, which docs/measurements.json does not hold` |
+| E2 | `README.md` | `\| Ctrl+9 \| Go to the last tab \|` removed | `README.md does not list the shortcut Ctrl+9` |
+| E3 | `README.md` | a row `Ctrl+P, Print` added to the key table | `README.md lists Ctrl+P, which is not in the reader's shortcut table` |
+| E4 | `CHANGELOG.md` | `## [0.1.0] - not released yet` → `## [0.1.1] - not released yet` | `the newest CHANGELOG.md entry is 0.1.1, not 0.1.0` |
+| E5 | `docs/releases/v0.1.0.md` | the AppImage checksum's file name replaced by `its checksum` | `docs/releases/v0.1.0.md does not name LeanBook-v0.1.0-linux-x86_64.AppImage.sha256` |
+| E6 | `README.md` | `windows-x64.zip` changed to `windows-arm64.zip` in the first Windows file name | `README.md names LeanBook-v0.1.0-windows-arm64.zip, which the release job does not make` |
+| E7 | `site/index.html` | `<meta name="robots" content="noindex, nofollow">` removed | `the draft site is not marked noindex` |
+| E8 | `site/index.html` | a script from another host added before `</body>` | `site/index.html has a script` |
+| E9 | `site/index.html` | `<img src="assets/leanbook-paged-windows.png" width="1028"` → `<img src="assets/leanbook-paged-windows.png" width="1024"` | `assets/leanbook-paged-windows.png is 1028x749, the page says 1024x749` |
+| E10 | `site/index.html` | `alt="LeanBook on Windows in the paged view` → `title="LeanBook on Windows in the paged view` | `assets/leanbook-paged-windows.png has no alt text` |
+| E11 | `README.md` | an em dash (U+2014) after the first `LeanBook` | `README.md has an em dash` |
+| E12 | `README.md` | `## Build from source` → `## Build From Source` | `README.md: the heading "Build From Source" is not in sentence case ("From")` |
+| E13 | `CHANGELOG.md` | `The first version: a read-only EPUB reader` → `The first version: a blazing read-only EPUB reader` | `CHANGELOG.md uses "blazing"` |
+| E14 | `site/README.md` | the line that says where `leanbook-arabic-linux.png` came from removed | `site/README.md does not say where assets/leanbook-arabic-linux.png came from` |
+| E15 | `site/CNAME` | a file `site/CNAME` added | `site/CNAME would set up a published site` |
+| E16 | `docs/measurements.json` | `"run": 49643386663,` removed | `docs/measurements.json does not name the CI run it was taken from` |
+| E17 | `site/index.html` | a style sheet from another host added | `site/index.html loads https://fonts.example.com/plex.css from another host` |
+
+Survivors: none.
+
+### Measurements
+
+CI run 49698995087 at `f02dc97`. This branch changes no code, so these numbers show how much one runner differs from another: LeanDoc took 887 ms to its first page on Windows here and 647 ms in the packaging branch's run.
+
+| System | App | Opened | Window visible | First page | Peak private memory of the tree |
+| --- | --- | --- | --- | --- | --- |
+| Windows | LeanDoc 0.6.1 | small.docx | 103 ms (90 to 117) | 887 ms (846 to 930) | 92.8 MiB (90.7 to 125.8) |
+| Windows | LeanBook | nothing (empty window) | 87 ms (84 to 102) | 713 ms (661 to 757) | 86.3 MiB (85.9 to 88.8) |
+| Windows | LeanBook | small.epub | 93 ms (87 to 128) | 789 ms (729 to 824) | 92.4 MiB (89.2 to 149.7) |
+| Windows | LeanBook | thousand-pages.epub | 88 ms (83 to 106) | 825 ms (769 to 866) | 91.2 MiB (89.4 to 92.7) |
+| Windows | LeanBook | image-heavy.epub | 84 ms (83 to 97) | 941 ms (920 to 962) | 99.9 MiB (96.6 to 105.1) |
+| Linux | LeanDoc 0.6.1 | small.docx | 149 ms (146 to 152) | 551 ms (537 to 557) | 243.6 MiB (243.2 to 247.9) |
+| Linux | LeanBook | nothing (empty window) | 152 ms (146 to 153) | 456 ms (443 to 463) | 219.4 MiB (215.3 to 220.2) |
+| Linux | LeanBook | small.epub | 149 ms (145 to 153) | 537 ms (530 to 554) | 233.2 MiB (225.1 to 234.8) |
+| Linux | LeanBook | thousand-pages.epub | 147 ms (143 to 152) | 566 ms (561 to 577) | 236.4 MiB (232.9 to 237.4) |
+| Linux | LeanBook | image-heavy.epub | 148 ms (144 to 152) | 634 ms (545 to 647) | 271.8 MiB (263.5 to 274.2) |
+
+Windows ZIP: 870,202 bytes, against LeanDoc 0.6.1's 1,194,992. It is 4,881
+bytes larger than at the packaging head (865,321 bytes in run 49698992621)
+because it holds the new README.
+
+Against LeanDoc with a small document, LeanBook with the small book:
+
+- Windows: the window 10 ms sooner, the first page 98 ms sooner and the
+  tree 0.4 MiB lower at the median. One LeanBook run peaked at 149.7 MiB;
+  the other four stayed between 89.2 and 92.4 MiB. One LeanDoc run peaked at
+  125.8 MiB. I have not found why.
+- Linux: the window at the same time (149 ms), the first page 14 ms sooner
+  and the tree 10.4 MiB lower.
+
+### Known gaps
+
+- The README's sizes are from commit `0cd8cbb`, before the README was
+  written; the packages hold the README, so the released files will be a
+  little larger. The README says so.
+- The site has not been published or looked at on a real phone.
+- The release notes are a draft until 0.1.0 is tagged and you publish the
+  draft release.
