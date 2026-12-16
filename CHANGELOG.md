@@ -3,7 +3,7 @@
 All notable LeanBook changes are recorded here. The project follows semantic
 versioning.
 
-## [0.1.0] - not released yet
+## [0.1.0] - 2026-12-16
 
 The first version: a read-only EPUB reader for Windows and Linux.
 

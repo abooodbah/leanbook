@@ -439,8 +439,11 @@ jobs:
         run: |
           notes="docs/releases/${LEANBOOK_TAG}.md"
           test -f "$notes"
+          # The title is the notes' first line, which says what changed.
+          title=$(head -n 1 "$notes" | sed 's/^# *//')
+          [[ "$title" == *:* ]] || { echo "The first line of $notes must say what changed, after a colon" >&2; exit 1; }
           gh release create "$LEANBOOK_TAG" release-assets/* \
             --verify-tag \
             --draft \
-            --title "LeanBook $LEANBOOK_TAG" \
+            --title "$title" \
             --notes-file "$notes"

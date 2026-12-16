@@ -34,9 +34,9 @@
     <control>keyboard</control>
   </supports>
   <releases>
-    <release version="0.1.0" type="development" date="2026-12-15">
+    <release version="0.1.0" date="2026-12-16">
       <description>
-        <p>A draft of the first release: EPUB 2 and 3 books in a scrolling or paged view, tabs, a remembered place per book, text options, five themes, Find across the book, and English, Simplified Chinese and Japanese.</p>
+        <p>The first release: EPUB 2 and 3 books in a scrolling or paged view, tabs, a remembered place per book, text options, five themes, Find across the book, and English, Simplified Chinese and Japanese.</p>
       </description>
     </release>
   </releases>

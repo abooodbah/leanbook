@@ -54,7 +54,7 @@ const measurementsText = read("docs/measurements.json");
 
 const firstRelease = /^## \[([^\]]+)\]/m.exec(changelog);
 check(firstRelease && firstRelease[1] === version, `the newest CHANGELOG.md entry is ${firstRelease && firstRelease[1]}, not ${version}`);
-check(notes.startsWith(`# LeanBook ${tag}\n`), `${notesPath} does not start with "# LeanBook ${tag}"`);
+check(new RegExp(`^# LeanBook ${version.replace(/\./g, "\\.")}: \\S[^\\n]*\\n`).test(notes), `${notesPath} does not start with "# LeanBook ${version}: " and what changed`);
 for (const [name, text] of [["README.md", readme], [notesPath, notes], ["site/index.html", site]]) {
   for (const match of text.matchAll(/LeanBook[ -]v?(\d+\.\d+\.\d+)/g)) {
     check(match[1] === version, `${name} names LeanBook ${match[1]}; package.json is ${version}`);
