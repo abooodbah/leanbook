@@ -1475,7 +1475,7 @@ leaving it out would save its share of the ZIP.
 
 Step 7.
 
-- Branch: `book/docs`, head `f02dc97`
+- Branch: `book/docs`, head `be1a1de`
 - Base: `book/packaging`
 - Commits (rebased onto `921df6d` after it was pushed; the earlier runs
   name the commits as they were):
@@ -1488,11 +1488,14 @@ Step 7.
   - `f02dc97` the docs check reads files with plain line ends. Checked
     first on a copy of the tree with CR LF line ends: the old check found
     33 problems there, the new one none.
-- CI: run 49698995087 at `f02dc97`. Windows x64: 47 of 47 tests passed.
+  - `be1a1de` progress notes: all seven steps done.
+- CI: run 49701000710 at `be1a1de`. Windows x64: 47 of 47 tests passed.
   Linux x86-64: 50 of 50, then the 9 tests the package script runs. Core
   under sanitizers and fuzzing: 4 of 4, then libFuzzer:
-  `Done 46378 runs in 121 second(s)`, no crash. Core on macOS (no host): 4
-  of 4. The four container jobs passed. The release job was skipped.
+  `Done 54418 runs in 121 second(s)`, no crash. Core on macOS (no host): 4
+  of 4. The four container jobs passed. The release job was skipped. The
+  measurements below are from run 49698995087 at `f02dc97`; `be1a1de`
+  changes only `PROGRESS.md`.
 
 ### What changed and why
 
