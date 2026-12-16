@@ -4,9 +4,9 @@ LeanBook is a small, read-only EPUB reader for Windows and Linux. It opens a
 book, shows one chapter at a time, and remembers where you stopped. Nothing
 in a book runs, and nothing a book points to is fetched.
 
-LeanBook 0.1.0 is the first version. It has not been released yet: CI builds
-and tests the packages below on every change, and no release has been
-published.
+LeanBook 0.1.0, the first version, was released on 2026-12-16:
+<https://github.com/abooodbah/leanbook/releases/tag/v0.1.0>. CI builds and
+tests the packages below on every change.
 
 LeanBook is one of the Lean apps: <https://abooodbah.github.io/>.
 

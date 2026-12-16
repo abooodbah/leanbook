@@ -17,7 +17,7 @@
     ProcessorArchitecture="x64" />
 
   <Properties>
-    <DisplayName>LeanBook EPUB Reader</DisplayName>
+    <DisplayName>LeanBook</DisplayName>
     <PublisherDisplayName>{{PUBLISHER_DISPLAY_NAME}}</PublisherDisplayName>
     <Logo>Images\StoreLogo.png</Logo>
     <Description>A read-only reader for EPUB books that never runs scripts in a book or fetches anything the book points to.</Description>
@@ -34,7 +34,7 @@
   <Applications>
     <Application Id="LeanBook" Executable="LeanBook.exe" EntryPoint="Windows.FullTrustApplication">
       <uap:VisualElements
-        DisplayName="LeanBook EPUB Reader"
+        DisplayName="LeanBook"
         Description="Read EPUB books without a library or an account."
         BackgroundColor="transparent"
         Square150x150Logo="Images\Square150x150Logo.png"

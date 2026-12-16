@@ -2,8 +2,8 @@
     # Read by New-StorePackage.ps1, New-StoreImages.ps1 and Test-StorePackage.ps1.
     AppId = 'LeanBook'
     # The product name the manifest's DisplayName gives the Store listing. It
-    # must equal the name reserved in Partner Center, which is not reserved.
-    StoreDisplayName = 'LeanBook EPUB Reader'
+    # must equal the name reserved in Partner Center (reserved 2026-12-16).
+    StoreDisplayName = 'LeanBook'
     Executable = 'LeanBook.exe'
     # The command alias; the ZIP installer registers the same name under App Paths.
     Alias = 'leanbook.exe'
