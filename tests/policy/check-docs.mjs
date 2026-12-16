@@ -29,7 +29,8 @@ const files = new Map();
 const read = (relative) => {
   if (!files.has(relative)) {
     try {
-      files.set(relative, readFileSync(path.join(root, relative), "utf8"));
+      // A Windows checkout may turn line ends into CR LF.
+      files.set(relative, readFileSync(path.join(root, relative), "utf8").replace(/\r\n/g, "\n"));
     } catch {
       problems.push(`${relative} is missing`);
       files.set(relative, "");
