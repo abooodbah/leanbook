@@ -55,16 +55,23 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
   installed in a clean Ubuntu 24.04 container and the AppImage runs in
   clean Ubuntu 24.04, Fedora 45 and Arch Linux containers.
 
-## In progress
-
 - Step 7, docs (`book/docs`): the README, `CHANGELOG.md`, draft release
   notes in `docs/releases/v0.1.0.md`, a draft site in `site/` that nothing
   publishes, and `docs/measurements.json`, written by
   `scripts/docs-measurements.mjs` from CI run 49643386663.
+- The PR text for all eight branches is in `pr-bodies.md` on
+  `ci/pr-bodies`, with the mutation results and the CI measurements.
+
+## In progress
+
+- Nothing. All seven steps are done and wait for review.
 
 ## Waiting
 
-- Nothing.
+- The owner's review of the eight branches, and the decisions under Open
+  questions.
+- The owner to delete two scratch branches this session cannot delete:
+  `book/scratch-linux-guard` and `book/scratch-mutations-6`.
 
 ## Open questions
 
@@ -75,13 +82,18 @@ before. The decisions are in `docs/SPEC.md`; where files came from is in
   tall when the chapter was 2,545 px. The reader now measures the frame
   again 100, 300 and 1,000 ms after a chapter loads. The cause was not
   found.
+- `tests/hosts/run_book.py` never removes its work folder, so each local
+  run of a book test leaves its generated books in the build folder. CI
+  runners are thrown away, so only local runs are affected.
 - The vertical test book opened at its third chapter once on a real PC.
   The chapter lines now name the cause of every chapter change; no code
   path picks a chapter by itself.
 
 ## Remaining
 
-- The final report.
+- Tests on a real PC and by a person: a screen reader, touch, a real high
+  contrast theme, opening a book from Explorer and from a Linux file
+  manager.
 
 ## Decisions made
 
