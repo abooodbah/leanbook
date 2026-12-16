@@ -153,6 +153,16 @@ namespace StoreTest {
         Start-Sleep -Seconds 1
     }
 
+    # A book's title reaches the window only after the reader has loaded it,
+    # which on a freshly installed package can take longer than a few seconds.
+    function Wait-SampleTitle($Window) {
+        $Deadline = [DateTime]::UtcNow.AddSeconds($WindowTimeoutSeconds)
+        do {
+            Start-Sleep -Milliseconds 500
+            $Window.Refresh()
+        } while ($ExpectedTitle -and $Window.MainWindowTitle -notlike ('*' + $ExpectedTitle + '*') -and [DateTime]::UtcNow -lt $Deadline)
+    }
+
     # 1. Start menu entry.
     Start-Process -FilePath 'explorer.exe' -ArgumentList ('shell:AppsFolder\' + $Aumid)
     $Window = Wait-AppWindow
@@ -171,8 +181,7 @@ namespace StoreTest {
             Start-Process -FilePath $AliasPath
         }
         $Window = Wait-AppWindow
-        Start-Sleep -Seconds 2
-        $Window.Refresh()
+        Wait-SampleTitle $Window
         $Results.AliasLaunch = 'window "{0}"' -f $Window.MainWindowTitle
         if ($SampleFile) {
             $Results.AliasOpenedSample = $Window.MainWindowTitle -like ('*' + $ExpectedTitle + '*')
@@ -204,8 +213,7 @@ namespace StoreTest {
         $SampleProgId = $Associations[[IO.Path]::GetExtension($SampleFile).ToLowerInvariant()]
         [StoreTest.Shell]::OpenWithClass([IO.Path]::GetFullPath($SampleFile), $SampleProgId)
         $Window = Wait-AppWindow
-        Start-Sleep -Seconds 2
-        $Window.Refresh()
+        Wait-SampleTitle $Window
         $Results.FileAssociationLaunch = 'window "{0}"' -f $Window.MainWindowTitle
         $Results.FileAssociationOpenedSample = $Window.MainWindowTitle -like ('*' + $ExpectedTitle + '*')
         Stop-App
@@ -213,6 +221,7 @@ namespace StoreTest {
 
     foreach ($Key in 'AliasOpenedSample', 'FileAssociationOpenedSample') {
         if ($Results.Contains($Key) -and -not $Results[$Key]) {
+            $Results | Format-List | Out-String | Write-Host
             throw ('{0}: the window title does not name the sample.' -f $Key)
         }
     }
