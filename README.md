@@ -205,7 +205,7 @@ gh attestation verify LeanBook-v0.2.0-linux-x86_64.deb --repo abooodbah/leanbook
 
 ## Measured footprint
 
-CI measured these numbers in run 49643386663, at commit `0cd8cbb`, on
+CI measured these numbers in run 50769362508, at commit `1836e45`, on
 GitHub's `windows-latest` (Windows Server 2025) and `ubuntu-24.04` runners.
 Each book was opened five times after one warm-up run; the table gives the
 median and the range. Memory is the peak private memory of the whole
@@ -214,21 +214,20 @@ process tree, web view included. The books are made by
 
 | System | Book | Window visible | First page | Memory |
 | --- | --- | --- | --- | --- |
-| Windows | small | 71 ms (70 to 79 ms) | 569 ms (556 to 599 ms) | 86.6 MiB (85.8 to 91.6 MiB) |
-| Windows | 1,000 pages | 69 ms (59 to 75 ms) | 579 ms (568 to 610 ms) | 90.8 MiB (89.1 to 91.6 MiB) |
-| Windows | many pictures | 70 ms (70 to 75 ms) | 740 ms (717 to 742 ms) | 94.5 MiB (92.1 to 97 MiB) |
-| Linux | small | 133 ms (130 to 147 ms) | 519 ms (499 to 560 ms) | 229.3 MiB (226.2 to 233.6 MiB) |
-| Linux | 1,000 pages | 150 ms (144 to 152 ms) | 592 ms (582 to 609 ms) | 233.4 MiB (231.6 to 236.1 MiB) |
-| Linux | many pictures | 145 ms (142 to 148 ms) | 667 ms (614 to 670 ms) | 267.1 MiB (261.4 to 271.4 MiB) |
+| Windows | small | 52 ms (51 to 58 ms) | 513 ms (508 to 530 ms) | 89.5 MiB (88.6 to 90 MiB) |
+| Windows | 1,000 pages | 54 ms (52 to 57 ms) | 522 ms (511 to 533 ms) | 92.4 MiB (90.3 to 93.4 MiB) |
+| Windows | many pictures | 54 ms (51 to 56 ms) | 601 ms (585 to 617 ms) | 95.5 MiB (94.3 to 97.3 MiB) |
+| Linux | small | 199 ms (196 to 202 ms) | 551 ms (547 to 553 ms) | 233.3 MiB (225.6 to 235 MiB) |
+| Linux | 1,000 pages | 194 ms (191 to 195 ms) | 573 ms (553 to 597 ms) | 236.2 MiB (233.7 to 236.9 MiB) |
+| Linux | many pictures | 195 ms (193 to 206 ms) | 658 ms (605 to 674 ms) | 266.3 MiB (259.6 to 268.8 MiB) |
 
-| Package | Size at commit `0cd8cbb` |
+| Package | Size at commit `1836e45` |
 | --- | --- |
-| Windows ZIP | 865,322 bytes |
-| Debian package | 476,840 bytes |
-| AppImage | 1,419,768 bytes |
+| Windows ZIP | 873,400 bytes |
+| Debian package | 485,100 bytes |
+| AppImage | 1,427,960 bytes |
 
-The packages hold this README, which was written after that commit, so the
-released files are a little larger.
+The run built the v0.2.0 tag, so these are the sizes of the released files.
 
 ## Build from source
 
