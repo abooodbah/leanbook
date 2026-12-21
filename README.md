@@ -161,7 +161,8 @@ details.
 
 CI tests the ZIP, the installer and the uninstaller on GitHub's Windows
 Server 2025 runner. A Microsoft Store package is made and installed there
-with a test certificate; it is not in the Store.
+with a test certificate. LeanBook is also in the Microsoft Store:
+https://apps.microsoft.com/detail/9NZZJ07BGFM6.
 
 ### Linux
 
