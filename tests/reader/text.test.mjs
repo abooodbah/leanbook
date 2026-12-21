@@ -82,8 +82,12 @@ test("Chinese and Japanese strings are translated, apart from names", () => {
 
 test("Russian strings are translated, apart from names, and written in Cyrillic", () => {
   const names = new Set(["settings.version", "language.en", "language.zh-CN", "language.ja", "language.ru"]);
+  // find.summary only joins two filled strings, so it has no words of its own.
+  const joiners = new Set(["find.summary"]);
   for (const [key, value] of Object.entries(Text.tables.ru)) {
-    if (names.has(key)) {
+    if (joiners.has(key)) {
+      assert.equal(value, "{results}, {chapters}", `ru ${key} joins with a comma`);
+    } else if (names.has(key)) {
       assert.equal(value, Text.tables.en[key], `ru ${key} is a name`);
     } else {
       assert.notEqual(value, Text.tables.en[key], `ru ${key} is translated`);

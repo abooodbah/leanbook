@@ -227,7 +227,7 @@ SCENARIOS = {
     "find-none": [launch(
         ["thousand-pages"], actions="find:no such words here", require={"findResults": 0, "findChapters": 0},
         lines=["0 open"])],
-    # Languages: the whole interface in Simplified Chinese and in Japanese,
+    # Languages: the whole interface in Simplified Chinese, Japanese and Russian,
     # and a change of language in Settings with a book open, which stays
     # open at its chapter.
     "language-zh": [launch(
@@ -240,6 +240,10 @@ SCENARIOS = {
         ["small"], env={"LEANBOOK_TEST_LANGUAGE": "ja"}, actions="view:paged;find:lantern;openSettings",
         require={"lang": "ja", "tabs": 1},
         checks=[well_named, says("findSummary", "件", "章で"), says("position", "ページ")])],
+    "language-ru": [launch(
+        ["small"], env={"LEANBOOK_TEST_LANGUAGE": "ru"}, actions="find:lantern;openSettings",
+        require={"lang": "ru", "tabs": 1, "frameName": "Раздел 1", "contentsLang": "en"},
+        checks=[well_named, says("findSummary", "Результатов", "глав"), says("position", "Раздел 1")])],
     "language-switch": [launch(
         ["small"], actions="chapter:1;find:lantern;openSettings;language:ja",
         require={"lang": "ja", "tabs": 1, "chapter": 1},
