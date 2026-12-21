@@ -31,7 +31,7 @@ accounts.
 | | Windows | Linux |
 | --- | --- | --- |
 | App origin | `https://app.leanbook.invalid/` | `leanbook://app/` |
-| Reader page | `/reader.html?lang=<en, zh-CN or ja>` | the same |
+| Reader page | `/reader.html?lang=<en, zh-CN, ja or ru>` | the same |
 | Reader assets | `/<name>` from the installed `assets` folder | the same |
 | Book parts | `/book/<tab>/<generation>/<archive path>` | the same |
 
@@ -252,7 +252,7 @@ when the part is read. The book itself is not changed.
 - Windows: `HKEY_CURRENT_USER\Software\LeanBook`.
 - Linux: `$XDG_CONFIG_HOME/leanbook/settings.ini`.
 - Saved values: `Theme` (system, light, dark, dim, dusk) and `Language`
-  (system, en, zh-CN, ja); `TextSize` (80, 90, 100, 110, 120, 135, 150, 175,
+  (system, en, zh-CN, ja, ru); `TextSize` (80, 90, 100, 110, 120, 135, 150, 175,
   200 percent of the book's own size), `LineSpacing` (book, 1.4, 1.6, 1.8,
   2.0), `PageWidth` (narrow, medium, wide, full), `Font` (book, serif,
   sans), `View` (scroll, paged) and `Columns` (1, 2). A value outside these
@@ -349,14 +349,14 @@ and range of at least five runs, next to LeanDoc 0.6.1 on the same runner.
 ## 11. Languages and accessibility
 
 - **One string table.** Every string the interface shows is in
-  `assets/text.js`, in English, Simplified Chinese and Japanese, and every
+  `assets/text.js`, in English, Simplified Chinese, Japanese and Russian, and every
   table has every key with the same placeholders. The hosts' own strings
   (the Open dialog, the file type name, and the messages shown when the
   reader cannot start) are the `host.*` keys of the same table, written
   into the hosts at build time by `scripts/host-text.mjs`
   (`src/core/HostText.h`).
-- **Choosing a language.** Settings offers System, English, 简体中文 and
-  日本語. A change applies in place: open books stay open where they are,
+- **Choosing a language.** Settings offers System, English, 简体中文,
+  日本語 and Русский. A change applies in place: open books stay open where they are,
   and the host saves the choice. System follows the rule in section 8.
 - **Keyboard.** Every control can be reached and used with the keyboard.
   F6 and Shift+F6 move between the toolbar, the tabs, the contents (or

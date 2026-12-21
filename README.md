@@ -93,9 +93,11 @@ designed.
 
 ## Languages and accessibility
 
-- The interface is in English, Simplified Chinese and Japanese. Settings
-  offer these and System, which follows the system's language. A change
-  applies at once, and open books stay where they are.
+- The interface is in English, Simplified Chinese, Japanese and Russian.
+  Settings offer these and System, which follows the system's language. A
+  change applies at once, and open books stay where they are. Cyrillic
+  letters are drawn with the system font, because the bundled font holds
+  Latin letters only.
 - Every control can be used from the keyboard. F6 moves between the
   toolbar, the tabs, the contents and the book.
 - Every control has a name for screen readers, the chapter frame is named
@@ -267,7 +269,7 @@ ctest --test-dir build --output-on-failure
 - `src/windows/` and `src/linux/`: the hosts, on WebView2 and on GTK 4 with
   WebKitGTK 6.0.
 - `assets/`: the reader page shared by both hosts, and the string table
-  `assets/text.js` in English, Simplified Chinese and Japanese.
+  `assets/text.js` in English, Simplified Chinese, Japanese and Russian.
 - `tools/inspect/`: `leanbook-inspect`, which prints what the core reads
   from a book.
 - `tests/`: core, reader and host tests, the book generator, measurements
