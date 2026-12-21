@@ -3,6 +3,17 @@
 All notable LeanBook changes are recorded here. The project follows semantic
 versioning.
 
+## [Unreleased]
+
+### Added
+
+- A Russian interface. LeanBook follows a Russian system language, and
+  Settings has a Language choice for Русский. Buttons, settings, messages,
+  the Open dialog and the start-up messages are in Russian. Counts in the
+  search summary are written so that one form reads correctly for every
+  number. Cyrillic letters are drawn with the system font, because the
+  bundled font holds Latin letters only.
+
 ## [0.1.0] - 2026-12-16
 
 The first version: a read-only EPUB reader for Windows and Linux.

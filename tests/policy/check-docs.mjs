@@ -52,7 +52,8 @@ const siteReadme = read("site/README.md");
 const robots = read("site/robots.txt");
 const measurementsText = read("docs/measurements.json");
 
-const firstRelease = /^## \[([^\]]+)\]/m.exec(changelog);
+// An [Unreleased] section above the newest release holds the changes since it.
+const firstRelease = /^## \[(?!Unreleased\])([^\]]+)\]/m.exec(changelog);
 check(firstRelease && firstRelease[1] === version, `the newest CHANGELOG.md entry is ${firstRelease && firstRelease[1]}, not ${version}`);
 check(new RegExp(`^# LeanBook ${version.replace(/\./g, "\\.")}: \\S[^\\n]*\\n`).test(notes), `${notesPath} does not start with "# LeanBook ${version}: " and what changed`);
 for (const [name, text] of [["README.md", readme], [notesPath, notes], ["site/index.html", site]]) {
