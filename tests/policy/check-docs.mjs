@@ -211,7 +211,7 @@ const banned = [
 // Words a heading may capitalise after its first word.
 const properNouns = new Set([
   "LeanBook", "Lean", "Windows", "Linux", "Microsoft", "Store", "Edge", "WebView2", "GTK", "WebKitGTK", "EPUB",
-  "ZIP", "MSIX", "AppImage", "Debian", "Ubuntu", "Fedora", "Arch", "English", "Chinese", "Japanese", "GitHub",
+  "ZIP", "MSIX", "AppImage", "Debian", "Ubuntu", "Fedora", "Arch", "English", "Chinese", "Japanese", "Russian", "GitHub",
   "Explorer", "AppStream", "IBM", "Plex", "CI", "Simplified", "I",
 ]);
 for (const name of writingFiles) {

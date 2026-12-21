@@ -17,8 +17,8 @@
     <p>
       LeanBook never runs scripts in a book and never fetches anything a book
       points to. It reads in a scrolling or paged view, finds text across a
-      whole book, and has five themes, in English, Simplified Chinese and
-      Japanese.
+      whole book, and has five themes, in English, Simplified Chinese,
+      Japanese and Russian.
     </p>
   </description>
   <launchable type="desktop-id">io.github.abooodbah.leanbook.desktop</launchable>
@@ -34,6 +34,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.2.0" date="2026-12-21">
+      <description>
+        <p>A Russian interface: LeanBook follows a Russian system language, and Settings has a Language choice for Russian.</p>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-16">
       <description>
         <p>The first release: EPUB 2 and 3 books in a scrolling or paged view, tabs, a remembered place per book, text options, five themes, Find across the book, and English, Simplified Chinese and Japanese.</p>

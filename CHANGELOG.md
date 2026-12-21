@@ -3,7 +3,7 @@
 All notable LeanBook changes are recorded here. The project follows semantic
 versioning.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-21
 
 ### Added
 
