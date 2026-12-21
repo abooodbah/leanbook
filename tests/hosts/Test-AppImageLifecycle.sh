@@ -17,7 +17,7 @@
 # CI runs it in a fresh container started with --privileged (WebKit's bwrap
 # sandbox needs user namespaces, and the FUSE mount needs /dev/fuse):
 #   docker run --rm --privileged -v "$PWD:/w" -w /w fedora:45 \
-#     bash tests/hosts/Test-AppImageLifecycle.sh release/LeanBook-v0.1.0-linux-x86_64.AppImage books/small.epub
+#     bash tests/hosts/Test-AppImageLifecycle.sh release/LeanBook-v0.2.0-linux-x86_64.AppImage books/small.epub
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then

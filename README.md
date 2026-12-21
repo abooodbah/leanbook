@@ -4,8 +4,8 @@ LeanBook is a small, read-only EPUB reader for Windows and Linux. It opens a
 book, shows one chapter at a time, and remembers where you stopped. Nothing
 in a book runs, and nothing a book points to is fetched.
 
-LeanBook 0.1.0, the first version, was released on 2026-12-16:
-<https://github.com/abooodbah/leanbook/releases/tag/v0.1.0>. CI builds and
+LeanBook 0.2.0, which adds a Russian interface, was released on 2026-12-21:
+<https://github.com/abooodbah/leanbook/releases/tag/v0.2.0>. CI builds and
 tests the packages below on every change.
 
 LeanBook is one of the Lean apps: <https://abooodbah.github.io/>.
@@ -145,7 +145,7 @@ build provenance attestation for each file.
 
 ### Windows
 
-`LeanBook-v0.1.0-windows-x64.zip` holds `LeanBook.exe` and what it needs.
+`LeanBook-v0.2.0-windows-x64.zip` holds `LeanBook.exe` and what it needs.
 LeanBook needs 64-bit Windows and the Microsoft Edge WebView2 Runtime. It
 runs from the folder you extract it to. To install it for the current user,
 with no administrator rights, run this in the extracted folder:
@@ -161,24 +161,25 @@ details.
 
 CI tests the ZIP, the installer and the uninstaller on GitHub's Windows
 Server 2025 runner. A Microsoft Store package is made and installed there
-with a test certificate; it is not in the Store.
+with a test certificate. LeanBook is also in the Microsoft Store:
+https://apps.microsoft.com/detail/9NZZJ07BGFM6.
 
 ### Linux
 
-`LeanBook-v0.1.0-linux-x86_64.deb` is for Ubuntu 24.04 and other Debian
+`LeanBook-v0.2.0-linux-x86_64.deb` is for Ubuntu 24.04 and other Debian
 based systems:
 
 ```sh
-sudo apt install ./LeanBook-v0.1.0-linux-x86_64.deb
+sudo apt install ./LeanBook-v0.2.0-linux-x86_64.deb
 ```
 
-`LeanBook-v0.1.0-linux-x86_64.AppImage` holds LeanBook only. It uses the
+`LeanBook-v0.2.0-linux-x86_64.AppImage` holds LeanBook only. It uses the
 system's GTK 4 and WebKitGTK 6.0 and needs glibc 2.38 or newer. When the
 libraries are missing it says which packages to install.
 
 ```sh
-chmod +x LeanBook-v0.1.0-linux-x86_64.AppImage
-./LeanBook-v0.1.0-linux-x86_64.AppImage
+chmod +x LeanBook-v0.2.0-linux-x86_64.AppImage
+./LeanBook-v0.2.0-linux-x86_64.AppImage
 ```
 
 CI installs the .deb in a clean Ubuntu 24.04 container, and runs the
@@ -187,8 +188,8 @@ AppImage in clean Ubuntu 24.04, Fedora 45 and Arch Linux containers.
 ### Checking a download
 
 ```sh
-sha256sum -c LeanBook-v0.1.0-linux-x86_64.deb.sha256
-gh attestation verify LeanBook-v0.1.0-linux-x86_64.deb --repo abooodbah/leanbook
+sha256sum -c LeanBook-v0.2.0-linux-x86_64.deb.sha256
+gh attestation verify LeanBook-v0.2.0-linux-x86_64.deb --repo abooodbah/leanbook
 ```
 
 ## Uninstall

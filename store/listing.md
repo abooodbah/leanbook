@@ -9,7 +9,7 @@ On 2026-12-16 the Japanese and Chinese short descriptions, descriptions, feature
 - Product name (reserved 2026-12-16): LeanBook. The MSIX manifest DisplayName is set to it, and the executable and window title use the same name. It is the same in every language.
 - Store ID: 9NZZJ07BGFM6. Package family name: LeanAppsStudio.LeanBook_q7qj5gk1302xr.
 - Publisher display name: Lean Apps Studio
-- Version in this pack: 0.1.0 (package version 0.1.0.0)
+- Version in this pack: 0.2.0 (package version 0.2.0.0)
 - File type it opens: EPUB books (.epub) without DRM
 - The name, short title and search terms must not contain another vendor's product name. None of the values below do.
 

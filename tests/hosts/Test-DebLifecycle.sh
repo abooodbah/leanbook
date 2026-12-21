@@ -6,7 +6,7 @@
 # a fresh container started with --privileged (WebKit's bwrap sandbox needs
 # user namespaces):
 #   docker run --rm --privileged -v "$PWD:/w" -w /w ubuntu:24.04 \
-#     bash tests/hosts/Test-DebLifecycle.sh release/LeanBook-v0.1.0-linux-x86_64.deb books/small.epub
+#     bash tests/hosts/Test-DebLifecycle.sh release/LeanBook-v0.2.0-linux-x86_64.deb books/small.epub
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then

@@ -25,10 +25,10 @@ Pushing a `v*` tag runs `.github/workflows/store-msix.yml`, which waits for
 the GitHub release, packages its Windows ZIP and tests the package. To build
 it again for an existing release, open
 https://github.com/abooodbah/leanbook/actions/workflows/store-msix.yml, select
-**Run workflow** and enter the tag, such as `v0.1.0`.
+**Run workflow** and enter the tag, such as `v0.2.0`.
 
-Download the artifact `LeanBook-v0.1.0-store-msix`, unzip it and upload
-`LeanBook-v0.1.0-x64.msix`. Do not upload anything from a `test-signing`
+Download the artifact `LeanBook-v0.2.0-store-msix`, unzip it and upload
+`LeanBook-v0.2.0-x64.msix`. Do not upload anything from a `test-signing`
 folder.
 
 ## Create the submission
