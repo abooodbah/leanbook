@@ -201,6 +201,32 @@ for (const name of [".nojekyll", "CNAME", "site/CNAME", "site/.nojekyll", "docs/
   check(!existsSync(path.join(root, name)), `${name} would set up a published site`);
 }
 
+// The top of the README: what it is, where to get it and what it looks
+// like, in the form the other Lean apps use.
+const top = readme.slice(0, readme.indexOf("\n## "));
+check(/^# LeanBook: a free, read-only EPUB reader for Windows and Linux\n/.test(readme), "README.md title does not say what LeanBook is");
+for (const link of ["https://abooodbah.github.io/leanbook/", "https://apps.microsoft.com/detail/9NZZJ07BGFM6",
+  "https://abooodbah.github.io/leanbook/for-it/", "https://github.com/abooodbah/leanbook/releases",
+  "https://github.com/abooodbah/leanbook/releases.atom", "https://abooodbah.github.io/"]) {
+  check(top.includes(`](${link})`), `README.md link row does not link ${link}`);
+}
+for (const [shield, target] of [
+  ["github/v/release/abooodbah/leanbook", "https://github.com/abooodbah/leanbook/releases/latest"],
+  ["badge/Microsoft%20Store-9NZZJ07BGFM6-0078d4", "https://apps.microsoft.com/detail/9NZZJ07BGFM6"],
+  ["chocolatey/v/leanbook", "https://community.chocolatey.org/packages/leanbook"],
+  ["github/license/abooodbah/leanbook", "LICENSE"],
+  ["github/downloads/abooodbah/leanbook/total", "https://github.com/abooodbah/leanbook/releases"],
+]) {
+  const found = top.split(`(https://img.shields.io/${shield})](${target})`);
+  check(found.length === 2 && /\[!\[[^\]]+\]$/.test(found[0]), `README.md needs the ${shield} shield with alt text, linked to ${target}`);
+}
+const picture = /!\[([^\]]{30,})\]\((site\/assets\/[^)]+\.png)\)\n\n\*[^*]+\*/.exec(top);
+check(picture && existsSync(path.join(root, picture[2])), "README.md needs a picture near the top, with alt text and a caption");
+check(/<img src="site\/assets\/microsoft-store-badge\.svg"[^>]*alt="[^"]+"/.test(top) &&
+  existsSync(path.join(root, "site/assets/microsoft-store-badge.svg")), "README.md needs the Microsoft Store badge, served from site/assets");
+check(readme.includes("\nchoco install leanbook\n"), "README.md install section does not give choco install leanbook");
+check(!/A release will also have|a draft web page/.test(readme), "README.md has outdated sentences");
+
 // 6. Writing rules.
 const writingFiles = ["README.md", "CHANGELOG.md", notesPath, "site/index.html", "site/README.md", "site/styles.css"];
 const banned = [
