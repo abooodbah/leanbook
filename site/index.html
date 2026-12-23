@@ -1,45 +1,144 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="robots" content="noindex, nofollow">
-  <title>LeanBook: a small EPUB reader for Windows and Linux</title>
-  <meta name="description" content="LeanBook is a small, read-only EPUB reader for Windows and Linux. Nothing in a book runs, nothing it points to is fetched, and the place in each book stays on your computer.">
+  <meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0d0b" media="(prefers-color-scheme: dark)">
+  <title>Free EPUB reader for Windows and Linux | LeanBook</title>
+  <meta name="description" content="LeanBook is a free, read-only EPUB reader for Windows and Linux. No account or library; scripts in a book never run and nothing it links is fetched.">
+  <link rel="canonical" href="https://abooodbah.github.io/leanbook/">
   <link rel="icon" href="assets/leanbook-icon.svg" type="image/svg+xml">
+  <link rel="icon" href="assets/leanbook-icon-256.png" sizes="256x256" type="image/png">
+  <link rel="apple-touch-icon" href="assets/leanbook-icon-256.png">
+  <link rel="manifest" href="site.webmanifest">
+  <link rel="alternate" type="application/atom+xml" title="LeanBook releases" href="https://github.com/abooodbah/leanbook/releases.atom">
+  <link rel="preload" href="assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/ibm-plex-serif-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Free EPUB reader for Windows and Linux | LeanBook">
+  <meta property="og:description" content="LeanBook is a free, read-only EPUB reader for Windows and Linux. No account or library; scripts in a book never run and nothing it links is fetched.">
+  <meta property="og:url" content="https://abooodbah.github.io/leanbook/">
+  <meta property="og:image" content="https://abooodbah.github.io/leanbook/assets/social-preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="LeanBook, a free EPUB reader for Windows and Linux, showing two pages of a generated book.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "LeanBook",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows 10, Windows 11, Linux",
+    "softwareVersion": "0.2.0",
+    "license": "https://opensource.org/license/mit",
+    "downloadUrl": "https://github.com/abooodbah/leanbook/releases/tag/v0.2.0",
+    "installUrl": "https://apps.microsoft.com/detail/9NZZJ07BGFM6",
+    "description": "LeanBook is a free, read-only EPUB reader for Windows and Linux. No account or library; scripts in a book never run and nothing it links is fetched.",
+    "url": "https://abooodbah.github.io/leanbook/",
+    "image": "https://abooodbah.github.io/leanbook/assets/social-preview.png",
+    "screenshot": "https://abooodbah.github.io/leanbook/assets/leanbook-paged-windows.png",
+    "sameAs": [
+      "https://github.com/abooodbah/leanbook"
+    ],
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Abdulfatah Bahbouh",
+      "url": "https://abooodbah.github.io/"
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is LeanBook free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. LeanBook is free and open source under the MIT licence, with no ads and no account."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I open an EPUB file on Windows?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Install LeanBook from the Microsoft Store or unzip the download from GitHub, then open the .epub file in it."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does LeanBook open books with DRM?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. A protected book gets a message that LeanBook cannot open it. LeanBook does not try to remove DRM."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does LeanBook open .mobi or .azw3 files?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. LeanBook opens EPUB 2 and EPUB 3 books only, not .mobi, .azw3, .fb2 or PDF."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does LeanBook send data anywhere?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "LeanBook's own code makes no network requests. The web runtime that draws the page may contact its vendor on its own."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is there a Mac version?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. LeanBook runs on Windows and Linux."
+        }
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to the page</a>
 
   <header class="site-header">
     <div class="container header-row">
-      <a class="brand" href="#top" aria-label="LeanBook, top of the page">
+      <a class="brand" href="#top" aria-label="LeanBook home">
         <img src="assets/leanbook-icon.svg" width="36" height="36" alt="">
         <span>LeanBook</span>
       </a>
-      <nav class="primary-nav" aria-label="Sections">
+      <nav class="primary-nav" aria-label="Primary navigation">
         <a href="#reading">Reading</a>
         <a href="#safety">Safety</a>
         <a href="#install">Install</a>
         <a href="#footprint">Footprint</a>
-        <a href="#privacy-policy">Privacy</a>
+        <a href="#faq">Questions</a>
+        <a href="https://github.com/abooodbah/leanbook">Source</a>
       </nav>
     </div>
   </header>
 
   <main id="main">
     <section class="hero" id="top">
-      <div class="container">
-        <p class="draft-notice">
-          This is a draft of LeanBook's page. LeanBook 0.2.0 has not been
-          released, and this page is not published.
-        </p>
-      </div>
       <div class="container hero-grid">
         <div>
-          <h1>A small EPUB reader for Windows and Linux</h1>
+          <h1>A free EPUB reader for Windows and Linux</h1>
           <p class="lead">
             LeanBook opens an EPUB book, shows one chapter at a time and
             remembers where you stopped. Nothing in a book runs, and
@@ -49,6 +148,10 @@
             It reads EPUB 2 and EPUB 3 books without DRM, from left to
             right, from right to left, and in vertical Japanese text. It
             has no library, no account and no update check.
+          </p>
+          <p class="store-row">
+            <a href="https://apps.microsoft.com/detail/9NZZJ07BGFM6"><img src="assets/microsoft-store-badge.svg" width="201" height="55" alt="Download LeanBook from the Microsoft Store"></a>
+            <a class="button" href="#install">Other downloads</a>
           </p>
           <p class="release-meta">LeanBook v0.2.0 · released 2026-12-21 · MIT licence</p>
         </div>
@@ -85,7 +188,7 @@
             <p>Find searches the whole book and lists each result under its chapter's name.</p>
           </li>
           <li>
-            <h3>Three languages</h3>
+            <h3>Four languages</h3>
             <p>The interface is in English, Simplified Chinese, Japanese and Russian. Every control works from the keyboard and has a name for screen readers.</p>
           </li>
         </ul>
@@ -120,19 +223,19 @@
     <section class="section section-muted" id="install" aria-labelledby="install-heading">
       <div class="container">
         <h2 id="install-heading">Install</h2>
-        <p>There is no release yet. CI builds and tests these files on every change; each has a <code>.sha256</code> file beside it.</p>
+        <p>Get LeanBook from the <a href="https://apps.microsoft.com/detail/9NZZJ07BGFM6">Microsoft Store</a>, or download a file from the <a href="https://github.com/abooodbah/leanbook/releases/tag/v0.2.0">v0.2.0 release</a>. Each file has a <code>.sha256</code> file beside it and a build provenance attestation.</p>
         <div class="two-up">
           <div>
             <h3>Windows</h3>
-            <p><code>LeanBook-v0.2.0-windows-x64.zip</code> runs from the folder you extract it to, with the Microsoft Edge WebView2 Runtime. To install it for the current user and offer it for <code>.epub</code> files:</p>
+            <p><a href="https://github.com/abooodbah/leanbook/releases/download/v0.2.0/LeanBook-v0.2.0-windows-x64.zip"><code>LeanBook-v0.2.0-windows-x64.zip</code></a> runs from the folder you extract it to, with the Microsoft Edge WebView2 Runtime. To install it for the current user and offer it for <code>.epub</code> files:</p>
             <pre><code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\install.ps1</code></pre>
-            <p class="note">The Windows programs are not signed.</p>
+            <p class="note">The Windows programs in the ZIP are not signed, so SmartScreen may warn. The Microsoft Store package is signed by Microsoft.</p>
           </div>
           <div>
             <h3>Linux</h3>
-            <p><code>LeanBook-v0.2.0-linux-x86_64.deb</code> for Ubuntu 24.04 and other Debian based systems:</p>
+            <p><a href="https://github.com/abooodbah/leanbook/releases/download/v0.2.0/LeanBook-v0.2.0-linux-x86_64.deb"><code>LeanBook-v0.2.0-linux-x86_64.deb</code></a> for Ubuntu 24.04 and other Debian based systems:</p>
             <pre><code>sudo apt install ./LeanBook-v0.2.0-linux-x86_64.deb</code></pre>
-            <p><code>LeanBook-v0.2.0-linux-x86_64.AppImage</code> uses the system's GTK 4 and WebKitGTK 6.0 and needs glibc 2.38 or newer. CI runs it in clean Ubuntu 24.04, Fedora 45 and Arch Linux containers.</p>
+            <p><a href="https://github.com/abooodbah/leanbook/releases/download/v0.2.0/LeanBook-v0.2.0-linux-x86_64.AppImage"><code>LeanBook-v0.2.0-linux-x86_64.AppImage</code></a> uses the system's GTK 4 and WebKitGTK 6.0 and needs glibc 2.38 or newer. CI runs it in clean Ubuntu 24.04, Fedora 45 and Arch Linux containers.</p>
           </div>
         </div>
       </div>
@@ -159,6 +262,25 @@
       </div>
     </section>
 
+    <section class="section section-muted" id="faq" aria-labelledby="faq-heading">
+      <div class="container">
+        <h2 id="faq-heading">Questions</h2>
+        <h3>Is LeanBook free?</h3>
+        <p>Yes. LeanBook is free and open source under the MIT licence, with no ads and no account.</p>
+        <h3>How do I open an EPUB file on Windows?</h3>
+        <p>Install LeanBook from the Microsoft Store or unzip the download from GitHub, then open the .epub file in it.</p>
+        <p><a href="open-epub-on-windows/">The guide to opening an EPUB on Windows</a> lists other free readers too.</p>
+        <h3>Does LeanBook open books with DRM?</h3>
+        <p>No. A protected book gets a message that LeanBook cannot open it. LeanBook does not try to remove DRM.</p>
+        <h3>Does LeanBook open .mobi or .azw3 files?</h3>
+        <p>No. LeanBook opens EPUB 2 and EPUB 3 books only, not .mobi, .azw3, .fb2 or PDF.</p>
+        <h3>Does LeanBook send data anywhere?</h3>
+        <p>LeanBook's own code makes no network requests. The web runtime that draws the page may contact its vendor on its own.</p>
+        <h3>Is there a Mac version?</h3>
+        <p>No. LeanBook runs on Windows and Linux.</p>
+      </div>
+    </section>
+
     <section class="section section-muted" id="privacy-policy" aria-labelledby="privacy-policy-heading">
       <div class="container">
         <h2 id="privacy-policy-heading">Privacy policy</h2>
@@ -170,7 +292,18 @@
 
   <footer class="site-footer">
     <div class="container">
-      <p>LeanBook is MIT licensed and is one of the <a href="https://abooodbah.github.io/">Lean apps</a>. Source: <a href="https://github.com/abooodbah/leanbook">github.com/abooodbah/leanbook</a>.</p>
+      <nav class="footer-nav" aria-label="Footer navigation">
+        <a href="./">LeanBook</a>
+        <a href="open-epub-on-windows/">Open an EPUB on Windows</a>
+        <a href="for-it/">For IT</a>
+        <a href="https://github.com/abooodbah/leanbook">GitHub</a>
+        <a href="https://github.com/abooodbah/leanbook/releases">Releases</a>
+        <a href="https://github.com/abooodbah/leanbook/releases.atom">Releases feed</a>
+        <a href="https://github.com/abooodbah/leanbook/blob/main/THIRD_PARTY_NOTICES.md">Notices</a>
+        <a href="https://github.com/abooodbah/leanbook/blob/main/LICENSE">License</a>
+        <a href="https://abooodbah.github.io/">All Lean apps</a>
+      </nav>
+      <p>LeanBook is MIT licensed and is one of the Lean apps.</p>
     </div>
   </footer>
 </body>

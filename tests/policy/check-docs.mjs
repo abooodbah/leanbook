@@ -214,7 +214,7 @@ const banned = [
 const properNouns = new Set([
   "LeanBook", "Lean", "Windows", "Linux", "Microsoft", "Store", "Edge", "WebView2", "GTK", "WebKitGTK", "EPUB",
   "ZIP", "MSIX", "AppImage", "Debian", "Ubuntu", "Fedora", "Arch", "English", "Chinese", "Japanese", "Russian", "GitHub",
-  "Explorer", "AppStream", "IBM", "Plex", "CI", "Simplified", "I", "IT", "DRM", "Thorium", "Reader", "Calibre",
+  "Explorer", "AppStream", "IBM", "Plex", "CI", "Simplified", "I", "IT", "DRM", "Thorium", "Reader", "Calibre", "Mac",
 ]);
 for (const name of writingFiles) {
   const text = read(name);
