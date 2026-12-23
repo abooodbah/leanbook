@@ -1,8 +1,19 @@
-# LeanBook
+# LeanBook: a free, read-only EPUB reader for Windows and Linux
 
-LeanBook is a small, read-only EPUB reader for Windows and Linux. It opens a
-book, shows one chapter at a time, and remembers where you stopped. Nothing
-in a book runs, and nothing a book points to is fetched.
+Open an EPUB book without a library or an account. LeanBook shows one chapter
+at a time and remembers where you stopped. Nothing in a book runs, and
+nothing a book points to is fetched. MIT licensed, no telemetry.
+
+[Website](https://abooodbah.github.io/leanbook/) · [Microsoft Store](https://apps.microsoft.com/detail/9NZZJ07BGFM6) · [For IT](https://abooodbah.github.io/leanbook/for-it/) · [Releases](https://github.com/abooodbah/leanbook/releases) · [Releases feed (Atom)](https://github.com/abooodbah/leanbook/releases.atom) · [All Lean apps](https://abooodbah.github.io/)
+
+[![Latest release](https://img.shields.io/github/v/release/abooodbah/leanbook)](https://github.com/abooodbah/leanbook/releases/latest) [![Microsoft Store](https://img.shields.io/badge/Microsoft%20Store-9NZZJ07BGFM6-0078d4)](https://apps.microsoft.com/detail/9NZZJ07BGFM6) [![Chocolatey version](https://img.shields.io/chocolatey/v/leanbook)](https://community.chocolatey.org/packages/leanbook) [![MIT license](https://img.shields.io/github/license/abooodbah/leanbook)](LICENSE) [![GitHub downloads](https://img.shields.io/github/downloads/abooodbah/leanbook/total)](https://github.com/abooodbah/leanbook/releases)
+
+<a href="https://apps.microsoft.com/detail/9NZZJ07BGFM6"><img src="docs/images/microsoft-store-badge.svg" width="201" height="55" alt="Download LeanBook from the Microsoft Store"></a>
+
+![LeanBook on Windows showing two pages of a generated book in columns, with the chapter list beside them](site/assets/leanbook-paged-windows.png)
+
+*The paged view on Windows. A capture from CI of a generated book; the title
+and author are invented.*
 
 LeanBook 0.2.0, which adds a Russian interface, was released on 2026-12-21:
 <https://github.com/abooodbah/leanbook/releases/tag/v0.2.0>. CI builds and
@@ -140,10 +151,16 @@ which may contact its vendor on its own.
 
 ## Install
 
-Each package has a `.sha256` file beside it. A release will also have a
-build provenance attestation for each file.
+Each release file has a `.sha256` file beside it and a build provenance
+attestation.
 
 ### Windows
+
+With Chocolatey, from an administrator shell:
+
+```powershell
+choco install leanbook
+```
 
 `LeanBook-v0.2.0-windows-x64.zip` holds `LeanBook.exe` and what it needs.
 LeanBook needs 64-bit Windows and the Microsoft Edge WebView2 Runtime. It
@@ -276,8 +293,8 @@ ctest --test-dir build --output-on-failure
   and the policy checks.
 - `installer/`, `packaging/`, `store/msix/` and `scripts/`: the packages.
 - `docs/SPEC.md`: the decisions. `docs/ORIGIN.md`: where each file came
-  from. `docs/releases/`: release notes. `site/`: a draft web page, not
-  published.
+  from. `docs/releases/`: release notes. `site/`: the web page,
+  deployed by `.github/workflows/pages.yml`.
 
 ## Licence
 
