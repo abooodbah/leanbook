@@ -123,7 +123,7 @@ for (const entry of await readdir(siteRoot, { withFileTypes: true })) {
 }
 
 const robots = await text("robots.txt");
-check(/^User-agent: \*\nAllow: \/\n/.test(robots) && !/^Disallow: \//m.test(robots), "robots.txt must allow the site");
+check(/^User-agent: \*\r?\nAllow: \/\r?\n/.test(robots) && !/^Disallow: \//m.test(robots), "robots.txt must allow the site");
 check(robots.includes(`Sitemap: ${siteUrl}sitemap.xml`), "robots.txt must name the sitemap");
 const sitemap = await text("sitemap.xml");
 const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>\s*<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)].map((m) => m[1]);

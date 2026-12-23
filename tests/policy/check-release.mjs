@@ -92,7 +92,7 @@ check(/push:\s+branches:\s+- main\s/.test(pages) && !/pull_request|tags:/.test(p
 check(/run: node site\/validate\.mjs/.test(pages) && /run: node tests\/policy\/check-docs\.mjs/.test(pages),
   "pages.yml must check the site before it deploys");
 check(pages.indexOf("site/validate.mjs") < pages.indexOf("deploy-pages"), "pages.yml deploys before it checks");
-check(/path: site\n/.test(pages), "pages.yml must upload site/ only");
+check(/path: site\r?\n/.test(pages), "pages.yml must upload site/ only");
 const build = read(".github/workflows/build.yml");
 const releaseJob = build.slice(build.indexOf("\n  release:"));
 check(build.includes("\n  release:"), "build.yml has no release job");
