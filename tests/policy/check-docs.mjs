@@ -1,4 +1,4 @@
-// Promises about the README, the changelog, the release notes and the draft
+// Promises about the README, the changelog, the release notes and the
 // site (docs/SPEC.md section 13), checked on every build:
 //
 // 1. The files exist and agree with package.json on the version.
@@ -7,9 +7,10 @@
 //    docs/measurements.json, which scripts/docs-measurements.mjs writes from
 //    the files a CI run uploaded.
 // 4. The README's keys are exactly the reader's shortcut table.
-// 5. The site is a draft that loads nothing from another host, is marked so
-//    search engines leave it out, and describes every picture it shows; each
-//    picture is a capture listed in site/README.md.
+// 5. Every page of the site loads nothing from another host, links only to
+//    listed hosts, and describes every picture it shows; each picture is
+//    listed in site/README.md. site/validate.mjs checks what search engines
+//    read.
 // 6. The writing rules: no em or en dashes, none of the banned words, and
 //    headings in sentence case.
 //
@@ -49,14 +50,15 @@ const notes = read(notesPath);
 const site = read("site/index.html");
 const css = read("site/styles.css");
 const siteReadme = read("site/README.md");
-const robots = read("site/robots.txt");
+const taskPages = ["for-it", "open-epub-on-windows"];
+const pages = [["site/index.html", site], ...taskPages.map((slug) => [`site/${slug}/index.html`, read(`site/${slug}/index.html`)])];
 const measurementsText = read("docs/measurements.json");
 
 // An [Unreleased] section above the newest release holds the changes since it.
 const firstRelease = /^## \[(?!Unreleased\])([^\]]+)\]/m.exec(changelog);
 check(firstRelease && firstRelease[1] === version, `the newest CHANGELOG.md entry is ${firstRelease && firstRelease[1]}, not ${version}`);
 check(new RegExp(`^# LeanBook ${version.replace(/\./g, "\\.")}: \\S[^\\n]*\\n`).test(notes), `${notesPath} does not start with "# LeanBook ${version}: " and what changed`);
-for (const [name, text] of [["README.md", readme], [notesPath, notes], ["site/index.html", site]]) {
+for (const [name, text] of [["README.md", readme], [notesPath, notes], ...pages]) {
   for (const match of text.matchAll(/LeanBook[ -]v?(\d+\.\d+\.\d+)/g)) {
     check(match[1] === version, `${name} names LeanBook ${match[1]}; package.json is ${version}`);
   }
@@ -68,7 +70,7 @@ const releaseJob = build.slice(build.indexOf("\n  release:"));
 const releaseFiles = [...releaseJob.matchAll(/"(LeanBook-v\$\{version\}-[^"]+)"/g)]
   .map((match) => match[1].replace("${version}", version));
 check(releaseFiles.length === 6, `expected six release files in the release job, found ${releaseFiles.length}`);
-for (const [name, text] of [["README.md", readme], [notesPath, notes], ["site/index.html", site]]) {
+for (const [name, text] of [["README.md", readme], [notesPath, notes], ...pages]) {
   for (const match of text.matchAll(/LeanBook-v[0-9][0-9A-Za-z._-]*/g)) {
     const file = match[0].replace(/[.]+$/, "");
     check(releaseFiles.includes(file), `${name} names ${file}, which the release job does not make`);
@@ -81,9 +83,11 @@ for (const file of releaseFiles.filter((name) => !name.endsWith(".sha256"))) {
   check(readme.includes(file), `README.md does not name ${file}`);
 }
 const downloadBase = `https://github.com/abooodbah/leanbook/releases/download/${tag}/`;
-for (const match of site.matchAll(/href="(https:\/\/github\.com\/abooodbah\/leanbook\/releases\/download\/[^"]+)"/g)) {
-  check(match[1].startsWith(downloadBase) && releaseFiles.includes(match[1].slice(downloadBase.length)),
-    `site/index.html links ${match[1]}, which is not a ${tag} release file`);
+for (const [name, page] of pages) {
+  for (const match of page.matchAll(/href="(https:\/\/github\.com\/abooodbah\/leanbook\/releases\/download\/[^"]+)"/g)) {
+    check(match[1].startsWith(downloadBase) && releaseFiles.includes(match[1].slice(downloadBase.length)),
+      `${name} links ${match[1]}, which is not a ${tag} release file`);
+  }
 }
 
 // 3. Measured numbers.
@@ -105,7 +109,7 @@ const measured = new Set();
 })(measurements);
 const plain = (html) => html.replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
 const unitNumber = /(\d[\d,]*(?:\.\d+)?)(?:\s+to\s+(\d[\d,]*(?:\.\d+)?))?\s*(ms|MiB|bytes)\b/g;
-for (const [name, text] of [["README.md", readme], [notesPath, notes], ["CHANGELOG.md", changelog], ["site/index.html", plain(site)]]) {
+for (const [name, text] of [["README.md", readme], [notesPath, notes], ["CHANGELOG.md", changelog], ...pages.map(([name, page]) => [name, plain(page)])]) {
   for (const match of text.matchAll(unitNumber)) {
     for (const number of [match[1], match[2]].filter(Boolean)) {
       const value = number.replace(/,/g, "");
@@ -137,72 +141,70 @@ for (const key of readmeKeys) {
   check(shortcuts.has(key), `README.md lists ${key}, which is not in the reader's shortcut table`);
 }
 
-// 5. The draft site.
-check(/^<!doctype html>/i.test(site), "site/index.html does not start with a doctype");
-check(/<html lang="en">/.test(site), "site/index.html does not declare its language");
-check(/<meta charset="utf-8">/.test(site), "site/index.html does not declare its character set");
-check(/<meta name="viewport"/.test(site), "site/index.html has no viewport");
-check(/<meta name="description" content="[^"]{40,}">/.test(site), "site/index.html has no description");
-check(/<meta name="robots" content="noindex, nofollow">/.test(site), "the draft site is not marked noindex");
-check(/^User-agent: \*\nDisallow: \/$/m.test(robots), "site/robots.txt does not keep search engines out of the draft");
-check((site.match(/<h1\b/g) || []).length === 1, "site/index.html must have one h1");
-check(/class="skip-link" href="#main"/.test(site) && /<main id="main">/.test(site), "site/index.html has no skip link to its main part");
-check(!/<script\b/i.test(site), "site/index.html has a script");
+// 5. The site.
+const linkHosts = [
+  "https://github.com", "https://abooodbah.github.io", "https://apps.microsoft.com",
+  // The sources and the other readers the guide names.
+  "https://support.microsoft.com", "https://thorium.edrlab.org", "https://calibre-ebook.com",
+];
 check(!/url\(\s*["']?https?:/i.test(css) && !/@import/i.test(css), "site/styles.css loads something from another host");
 check(/prefers-color-scheme:\s*dark/.test(css), "site/styles.css has no dark appearance");
 check(/prefers-reduced-motion/.test(css), "site/styles.css does not respect reduced motion");
 check(/:focus-visible/.test(css), "site/styles.css has no focus style");
 check(/@media \(max-width: \d+rem\)/.test(css), "site/styles.css has no narrow-screen rules");
-const ids = new Set([...site.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]));
-for (const match of site.matchAll(/href="#([^"]*)"/g)) {
-  check(ids.has(match[1]), `site/index.html links #${match[1]}, which is not on the page`);
-}
-for (const match of site.matchAll(/<(?:link|img|source)\b[^>]*\s(?:href|src|srcset)="([^"]+)"/g)) {
-  const value = match[1];
-  if (/^https:\/\/(github\.com|abooodbah\.github\.io)\//.test(value) && !/<(img|source)\b/.test(match[0])) {
-    continue;
+for (const [name, page] of pages) {
+  const folder = path.dirname(name);
+  for (const match of page.matchAll(/<(?:link|img|source)\b[^>]*\s(?:href|src|srcset)="([^"]+)"/g)) {
+    const value = match[1];
+    if (/^https:\/\/(github\.com|abooodbah\.github\.io)\//.test(value) && !/<(img|source)\b/.test(match[0])) {
+      continue;
+    }
+    check(!/^[a-z]+:/i.test(value), `${name} loads ${value} from another host`);
+    if (!/^[a-z]+:/i.test(value)) {
+      check(existsSync(path.join(root, folder, value.split(/[?#]/)[0])), `${name} refers to ${value}, which is not in site/`);
+    }
   }
-  check(!/^[a-z]+:/i.test(value), `site/index.html loads ${value} from another host`);
-  if (!/^[a-z]+:/i.test(value)) {
-    check(existsSync(path.join(root, "site", value.split(/[?#]/)[0])), `site/index.html refers to ${value}, which is not in site/`);
+  check(!/<script\b(?![^>]*application\/ld\+json)/i.test(page), `${name} has a script`);
+  for (const match of page.matchAll(/<a\b[^>]*href="(https?:\/\/[^"/]+)/g)) {
+    check(linkHosts.includes(match[1]), `${name} links ${match[1]}`);
   }
-}
-for (const match of site.matchAll(/<a\b[^>]*href="(https?:\/\/[^"/]+)/g)) {
-  check(["https://github.com", "https://abooodbah.github.io"].includes(match[1]), `site/index.html links ${match[1]}`);
-}
-for (const match of site.matchAll(/<img\b([^>]*)>/g)) {
-  const attributes = match[1];
-  const src = (/\ssrc="([^"]+)"/.exec(attributes) || [])[1] || "(no src)";
-  const alt = /\salt="([^"]*)"/.exec(attributes);
-  check(alt, `${src} has no alt text`);
-  const decorative = /icon/.test(src);
-  check(!alt || decorative || alt[1].length >= 30, `${src} needs alt text that says what it shows`);
-  const width = Number((/\swidth="(\d+)"/.exec(attributes) || [])[1]);
-  const height = Number((/\sheight="(\d+)"/.exec(attributes) || [])[1]);
-  check(width && height, `${src} has no width and height`);
-  if (src.endsWith(".png") && existsSync(path.join(root, "site", src))) {
-    const png = readFileSync(path.join(root, "site", src));
-    check(png.readUInt32BE(16) === width && png.readUInt32BE(20) === height,
-      `${src} is ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}, the page says ${width}x${height}`);
-  }
-  if (!decorative) {
-    check(siteReadme.includes(path.basename(src)), `site/README.md does not say where ${src} came from`);
-  }
-}
-const assets = path.join(root, "site", "assets");
-if (existsSync(assets)) {
-  for (const name of readdirSync(assets)) {
-    if (statSync(path.join(assets, name)).isFile()) {
-      check(site.includes(`assets/${name}`) || css.includes(`assets/${name}`), `site/assets/${name} is not used`);
+  for (const match of page.matchAll(/<img\b([^>]*)>/g)) {
+    const attributes = match[1];
+    const src = (/\ssrc="([^"]+)"/.exec(attributes) || [])[1] || "(no src)";
+    const alt = /\salt="([^"]*)"/.exec(attributes);
+    check(alt, `${src} has no alt text`);
+    const decorative = /icon/.test(src);
+    check(!alt || decorative || alt[1].length >= 30, `${src} needs alt text that says what it shows`);
+    const width = Number((/\swidth="(\d+)"/.exec(attributes) || [])[1]);
+    const height = Number((/\sheight="(\d+)"/.exec(attributes) || [])[1]);
+    check(width && height, `${src} has no width and height`);
+    const file = path.join(root, folder, src);
+    if (src.endsWith(".png") && existsSync(file)) {
+      const png = readFileSync(file);
+      check(png.readUInt32BE(16) === width && png.readUInt32BE(20) === height,
+        `${src} is ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}, the page says ${width}x${height}`);
+    }
+    if (!decorative) {
+      check(siteReadme.includes(path.basename(src)), `site/README.md does not say where ${src} came from`);
     }
   }
 }
-for (const name of [".nojekyll", "CNAME", "site/CNAME", "site/.nojekyll", "docs/CNAME"]) {
-  check(!existsSync(path.join(root, name)), `${name} would set up a published site`);
+const assets = path.join(root, "site", "assets");
+const manifest = read("site/site.webmanifest");
+if (existsSync(assets)) {
+  for (const name of readdirSync(assets)) {
+    if (statSync(path.join(assets, name)).isFile()) {
+      const used = [...pages.map(([, page]) => page), css, manifest].some((text) => text.includes(`assets/${name}`));
+      check(used, `site/assets/${name} is not used`);
+    }
+  }
+}
+for (const name of [".nojekyll", "CNAME", "site/CNAME", "docs/CNAME"]) {
+  check(!existsSync(path.join(root, name)), `${name} would change what is published`);
 }
 
 // 6. Writing rules.
-const writingFiles = ["README.md", "CHANGELOG.md", notesPath, "site/index.html", "site/README.md", "site/styles.css"];
+const writingFiles = ["README.md", "CHANGELOG.md", notesPath, ...pages.map(([name]) => name), "site/README.md", "site/styles.css"];
 const banned = [
   "blazing", "lightning", "seamless", "effortless", "powerful", "robust", "cutting-edge", "world-class",
   "best-in-class", "revolutionary", "stunning", "beautiful", "game-chang", "state-of-the-art",
@@ -212,7 +214,7 @@ const banned = [
 const properNouns = new Set([
   "LeanBook", "Lean", "Windows", "Linux", "Microsoft", "Store", "Edge", "WebView2", "GTK", "WebKitGTK", "EPUB",
   "ZIP", "MSIX", "AppImage", "Debian", "Ubuntu", "Fedora", "Arch", "English", "Chinese", "Japanese", "Russian", "GitHub",
-  "Explorer", "AppStream", "IBM", "Plex", "CI", "Simplified", "I",
+  "Explorer", "AppStream", "IBM", "Plex", "CI", "Simplified", "I", "IT", "DRM", "Thorium", "Reader", "Calibre",
 ]);
 for (const name of writingFiles) {
   const text = read(name);

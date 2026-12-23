@@ -8,9 +8,10 @@
 // 3. Credit: every licence file under third_party/ is named in
 //    THIRD_PARTY_NOTICES.md, and the notices give the AppImage runtime
 //    digest that scripts/package-appimage.sh pins.
-// 4. Nothing publishes or deploys from a branch: the only job that makes a
-//    release runs for a version tag, attests what it built, and makes a
-//    draft; no workflow deploys a site.
+// 4. Nothing publishes from a branch except the site: the only job that
+//    makes a release runs for a version tag, attests what it built, and makes
+//    a draft; only pages.yml deploys, and it deploys site/ from main after
+//    site/validate.mjs passes.
 //
 // Usage: node tests/policy/check-release.mjs [root]
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -75,13 +76,23 @@ check(/appimagetool_sha256="[0-9a-f]{64}"/.test(appimage), "scripts/package-appi
 const workflows = readdirSync(path.join(root, ".github/workflows")).filter((name) => /\.ya?ml$/.test(name));
 for (const name of workflows) {
   const text = read(`.github/workflows/${name}`);
-  check(!/deploy-pages|pages: write|gh-pages|peaceiris/.test(text), `${name} deploys a site`);
+  check(!/gh-pages|peaceiris/.test(text), `${name} deploys a site from a branch`);
+  if (name !== "pages.yml") {
+    check(!/deploy-pages|pages: write/.test(text), `${name} deploys a site`);
+  }
   check(!/winget|msstore|partner center submission|store-submit/i.test(text.replace(/#.*$/gm, "")), `${name} submits to a store`);
   for (const match of text.matchAll(/gh release (create|upload|edit)[^\n]*/g)) {
     check(name === "build.yml", `${name} makes or changes a release`);
     check(/--draft/.test(text.slice(match.index, match.index + 400)), `${name} makes a release that is not a draft`);
   }
 }
+const pages = workflows.includes("pages.yml") ? read(".github/workflows/pages.yml") : "";
+check(pages, "there is no pages.yml to deploy the site");
+check(/push:\s+branches:\s+- main\s/.test(pages) && !/pull_request|tags:/.test(pages), "pages.yml must run for main only");
+check(/run: node site\/validate\.mjs/.test(pages) && /run: node tests\/policy\/check-docs\.mjs/.test(pages),
+  "pages.yml must check the site before it deploys");
+check(pages.indexOf("site/validate.mjs") < pages.indexOf("deploy-pages"), "pages.yml deploys before it checks");
+check(/path: site\n/.test(pages), "pages.yml must upload site/ only");
 const build = read(".github/workflows/build.yml");
 const releaseJob = build.slice(build.indexOf("\n  release:"));
 check(build.includes("\n  release:"), "build.yml has no release job");
