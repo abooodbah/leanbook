@@ -222,8 +222,8 @@ for (const [shield, target] of [
 }
 const picture = /!\[([^\]]{30,})\]\((site\/assets\/[^)]+\.png)\)\n\n\*[^*]+\*/.exec(top);
 check(picture && existsSync(path.join(root, picture[2])), "README.md needs a picture near the top, with alt text and a caption");
-check(/<img src="site\/assets\/microsoft-store-badge\.svg"[^>]*alt="[^"]+"/.test(top) &&
-  existsSync(path.join(root, "site/assets/microsoft-store-badge.svg")), "README.md needs the Microsoft Store badge, served from site/assets");
+check(/<img src="docs\/images\/microsoft-store-badge\.svg"[^>]*alt="[^"]+"/.test(top) &&
+  existsSync(path.join(root, "docs/images/microsoft-store-badge.svg")), "README.md needs the Microsoft Store badge, served from docs/images");
 check(readme.includes("\nchoco install leanbook\n"), "README.md install section does not give choco install leanbook");
 check(!/A release will also have|a draft web page/.test(readme), "README.md has outdated sentences");
 
