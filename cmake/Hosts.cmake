@@ -85,7 +85,14 @@ if(BUILD_TESTING)
     COMMAND "${LEANBOOK_NODE_EXECUTABLE}" "${LEANBOOK_ROOT}/tests/policy/check-release.mjs"
     WORKING_DIRECTORY "${LEANBOOK_ROOT}")
 
-  # The README, changelog, release notes and draft site agree with the build,
+  # The published pages have what search engines and visitors read, and no
+  # local link is broken.
+  add_test(
+    NAME leanbook-site
+    COMMAND "${LEANBOOK_NODE_EXECUTABLE}" "${LEANBOOK_ROOT}/site/validate.mjs"
+    WORKING_DIRECTORY "${LEANBOOK_ROOT}")
+
+  # The README, changelog, release notes and site agree with the build,
   # give only measured numbers, list the reader's keys, and follow the
   # writing rules.
   add_test(

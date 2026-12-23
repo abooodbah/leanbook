@@ -1,4 +1,4 @@
-/* LeanBook draft site. The Lean family look: warm paper, dark ink, one
+/* LeanBook site. The Lean family look: warm paper, dark ink, one
    action blue, IBM Plex, and a 4 px spacing grid. No build step and no
    script. */
 
@@ -173,15 +173,6 @@ pre code {
 .primary-nav a:hover {
   color: var(--text-primary);
   text-decoration: underline;
-}
-
-.draft-notice {
-  margin: 0 0 32px;
-  padding: 12px 16px;
-  border-left: 4px solid var(--notice-border);
-  border-radius: var(--radius);
-  background: var(--notice-canvas);
-  color: var(--notice-text);
 }
 
 h1,
@@ -360,4 +351,35 @@ th {
   html {
     scroll-behavior: auto;
   }
+}
+
+.store-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+
+.store-row img {
+  display: block;
+}
+
+.button {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.prose {
+  max-width: 52rem;
+}
+
+.footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
 }

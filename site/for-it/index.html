@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#faf9f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0e0d0b" media="(prefers-color-scheme: dark)">
+  <title>LeanBook for IT: install, settings, network, allow-listing</title>
+  <meta name="description" content="Facts for administrators who deploy LeanBook: checksums, the Store package, WebView2, where settings are kept, network use and silent install commands.">
+  <link rel="canonical" href="https://abooodbah.github.io/leanbook/for-it/">
+  <link rel="icon" href="../assets/leanbook-icon.svg" type="image/svg+xml">
+  <link rel="icon" href="../assets/leanbook-icon-256.png" sizes="256x256" type="image/png">
+  <link rel="apple-touch-icon" href="../assets/leanbook-icon-256.png">
+  <link rel="manifest" href="../site.webmanifest">
+  <link rel="alternate" type="application/atom+xml" title="LeanBook releases" href="https://github.com/abooodbah/leanbook/releases.atom">
+  <link rel="preload" href="../assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/ibm-plex-serif-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../styles.css">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="LeanBook for IT: install, settings, network, allow-listing">
+  <meta property="og:description" content="Facts for administrators who deploy LeanBook: checksums, the Store package, WebView2, where settings are kept, network use and silent install commands.">
+  <meta property="og:url" content="https://abooodbah.github.io/leanbook/for-it/">
+  <meta property="og:image" content="https://abooodbah.github.io/leanbook/assets/social-preview.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="LeanBook, a free EPUB reader for Windows and Linux, showing two pages of a generated book.">
+  <meta name="twitter:card" content="summary_large_image">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to the page</a>
+
+  <header class="site-header">
+    <div class="container header-row">
+      <a class="brand" href="../" aria-label="LeanBook home">
+        <img src="../assets/leanbook-icon.svg" width="36" height="36" alt="">
+        <span>LeanBook</span>
+      </a>
+      <nav class="primary-nav" aria-label="Primary navigation">
+        <a href="#get">Get it</a>
+        <a href="#verify">Verify</a>
+        <a href="#install">Install</a>
+        <a href="#data">Settings</a>
+        <a href="#network">Network</a>
+        <a href="https://github.com/abooodbah/leanbook">Source</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="container prose">
+        <h1>LeanBook for IT</h1>
+        <p class="lead">What an administrator needs to deploy or allow LeanBook v0.2.0. Each fact comes from the <a href="https://github.com/abooodbah/leanbook">LeanBook source</a> or its builds on GitHub.</p>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="get" aria-labelledby="get-heading">
+      <div class="container prose">
+        <h2 id="get-heading">Where to get it</h2>
+        <ul>
+          <li>Microsoft Store: product ID <code>9NZZJ07BGFM6</code>, <a href="https://apps.microsoft.com/detail/9NZZJ07BGFM6">LeanBook in the Microsoft Store</a>. Microsoft signs the Store package.</li>
+          <li>GitHub release: <a href="https://github.com/abooodbah/leanbook/releases/download/v0.2.0/LeanBook-v0.2.0-windows-x64.zip"><code>LeanBook-v0.2.0-windows-x64.zip</code></a> for Windows, and a <code>.deb</code> and an AppImage for Linux on the <a href="https://github.com/abooodbah/leanbook/releases/tag/v0.2.0">release page</a>. The Windows programs in the ZIP are not signed.</li>
+          <li>winget: LeanBook is not in winget yet.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="verify" aria-labelledby="verify-heading">
+      <div class="container prose">
+        <h2 id="verify-heading">Check a download</h2>
+        <p>Each release file has a <code>.sha256</code> file beside it. In PowerShell, compare the hash with that file:</p>
+        <pre><code>Get-FileHash LeanBook-v0.2.0-windows-x64.zip -Algorithm SHA256</code></pre>
+        <p>The release job publishes a build provenance attestation for each file. The GitHub CLI checks a file against it:</p>
+        <pre><code>gh attestation verify LeanBook-v0.2.0-windows-x64.zip --repo abooodbah/leanbook</code></pre>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="requirements" aria-labelledby="requirements-heading">
+      <div class="container prose">
+        <h2 id="requirements-heading">Requirements</h2>
+        <ul>
+          <li>64-bit Windows with the Microsoft Edge WebView2 Runtime, or Linux with GTK 4 and WebKitGTK 6.0.</li>
+          <li>The AppImage also needs glibc 2.38 or newer.</li>
+          <li>No administrator rights for the ZIP or for the per-user install.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="install" aria-labelledby="install-heading">
+      <div class="container prose">
+        <h2 id="install-heading">Silent install and uninstall</h2>
+        <p>The ZIP holds a per-user installer. It installs for the user who runs it into <code>%LOCALAPPDATA%\Programs\LeanBook</code>, offers LeanBook for <code>.epub</code> files and never changes a default the user chose. From the extracted folder:</p>
+        <pre><code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\install.ps1 -Quiet</code></pre>
+        <p><code>-ValidateOnly</code> lists what it would register and changes nothing. To uninstall silently:</p>
+        <pre><code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\LeanBook\uninstall.ps1" -Quiet</code></pre>
+        <p>Uninstall keeps the reading positions file. The Microsoft Store package leaves the installer out.</p>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="data" aria-labelledby="data-heading">
+      <div class="container prose">
+        <h2 id="data-heading">Where settings are kept</h2>
+        <ul>
+          <li><code>HKCU\Software\LeanBook</code>: settings, such as the theme, the view and recent files.</li>
+          <li><code>%LOCALAPPDATA%\LeanBook\places.txt</code>: the reading position in each book, with no text from the book.</li>
+          <li><code>%LOCALAPPDATA%\LeanBook\WebView2</code>: the web runtime's data folder.</li>
+          <li>Linux: <code>~/.config/leanbook</code> for settings and <code>~/.local/state/leanbook</code> for reading positions.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section" id="network" aria-labelledby="network-heading">
+      <div class="container prose">
+        <h2 id="network-heading">Network use</h2>
+        <ul>
+          <li>LeanBook's own code makes no network requests. It has no update check and no telemetry.</li>
+          <li>Nothing a book points to is fetched. CI opens a hostile test book on Windows and Linux with a local listener that must receive nothing.</li>
+          <li>A web link opens in the browser only when the reader clicks it.</li>
+          <li>The WebView2 Runtime and WebKitGTK may contact their vendors on their own.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="section section-muted" id="allow-list" aria-labelledby="allow-list-heading">
+      <div class="container prose">
+        <h2 id="allow-list-heading">Allow-listing the Store build</h2>
+        <ul>
+          <li>Package family name: <code>LeanAppsStudio.LeanBook_q7qj5gk1302xr</code></li>
+          <li>Publisher display name: Lean Apps Studio</li>
+          <li>Command alias: <code>leanbook.exe</code></li>
+        </ul>
+        <p>The ZIP build is not code-signed, so a publisher rule cannot match it.</p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <nav class="footer-nav" aria-label="Footer navigation">
+        <a href="../">LeanBook</a>
+        <a href="../open-epub-on-windows/">Open an EPUB on Windows</a>
+        <a href="../for-it/">For IT</a>
+        <a href="https://github.com/abooodbah/leanbook">GitHub</a>
+        <a href="https://github.com/abooodbah/leanbook/releases">Releases</a>
+        <a href="https://github.com/abooodbah/leanbook/releases.atom">Releases feed</a>
+        <a href="https://github.com/abooodbah/leanbook/blob/main/THIRD_PARTY_NOTICES.md">Notices</a>
+        <a href="https://github.com/abooodbah/leanbook/blob/main/LICENSE">License</a>
+        <a href="https://abooodbah.github.io/">All Lean apps</a>
+      </nav>
+      <p>LeanBook is MIT licensed and is one of the Lean apps.</p>
+    </div>
+  </footer>
+</body>
+</html>
