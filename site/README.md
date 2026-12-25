@@ -44,6 +44,8 @@ Every capture is one that CI took of a generated book
   generated book `small.epub`.
 - `assets/leanbook-arabic-linux.png`: the Linux `arabic-rtl-light.png`, the
   generated book `arabic-rtl.epub`.
+- `assets/leanbook-video.jpg`: the thumbnail of the YouTube video, which
+  shows LeanBook with an invented book. It links to the video.
 - `assets/social-preview.png`: a 1280x640 capture of
   `brand/social-preview.html`, which shows the first capture above.
 - `assets/microsoft-store-badge.svg`: the badge the other Lean sites use,
