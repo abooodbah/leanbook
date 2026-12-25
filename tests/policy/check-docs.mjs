@@ -144,6 +144,8 @@ for (const key of readmeKeys) {
 // 5. The site.
 const linkHosts = [
   "https://github.com", "https://abooodbah.github.io", "https://apps.microsoft.com",
+  // The video of the app.
+  "https://www.youtube.com",
   // The sources and the other readers the guide names.
   "https://support.microsoft.com", "https://thorium.edrlab.org", "https://calibre-ebook.com",
 ];
