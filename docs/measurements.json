@@ -1,16 +1,16 @@
 {
-  "version": "0.2.0",
-  "run": 50769362508,
-  "commit": "1836e45151a3657063909cb74f438f552e54ced2",
+  "version": "0.3.0",
+  "run": 52835789560,
+  "commit": "e676f948008339961e8c7bed4db8b793db03480a",
   "runners": {
     "windows": "windows-latest (windows-2025-vs2026)",
     "linux": "ubuntu-24.04"
   },
   "note": "Median, smallest and largest of the runs after one warm-up run. Memory is the peak private memory of the whole process tree.",
   "packagesBytes": {
-    "windowsZip": 873400,
-    "deb": 485100,
-    "appImage": 1427960
+    "windowsZip": 888610,
+    "deb": 508060,
+    "appImage": 1448440
   },
   "startup": {
     "windows": {
@@ -18,18 +18,18 @@
         "book": "small.epub",
         "runs": 5,
         "windowVisibleMs": {
-          "median": 52,
-          "min": 51,
-          "max": 58
+          "median": 43,
+          "min": 43,
+          "max": 46
         },
         "firstPageMs": {
-          "median": 513,
-          "min": 508,
-          "max": 530
+          "median": 436,
+          "min": 431,
+          "max": 436
         },
         "peakMemoryMiB": {
-          "median": 89.5,
-          "min": 88.6,
+          "median": 88,
+          "min": 86.5,
           "max": 90
         }
       },
@@ -37,38 +37,38 @@
         "book": "thousand-pages.epub",
         "runs": 5,
         "windowVisibleMs": {
-          "median": 54,
-          "min": 52,
-          "max": 57
+          "median": 44,
+          "min": 43,
+          "max": 46
         },
         "firstPageMs": {
-          "median": 522,
-          "min": 511,
-          "max": 533
+          "median": 439,
+          "min": 433,
+          "max": 449
         },
         "peakMemoryMiB": {
-          "median": 92.4,
-          "min": 90.3,
-          "max": 93.4
+          "median": 88.7,
+          "min": 87.7,
+          "max": 89.9
         }
       },
       "image-heavy": {
         "book": "image-heavy.epub",
         "runs": 5,
         "windowVisibleMs": {
-          "median": 54,
-          "min": 51,
-          "max": 56
+          "median": 45,
+          "min": 44,
+          "max": 49
         },
         "firstPageMs": {
-          "median": 601,
-          "min": 585,
-          "max": 617
+          "median": 523,
+          "min": 518,
+          "max": 529
         },
         "peakMemoryMiB": {
           "median": 95.5,
-          "min": 94.3,
-          "max": 97.3
+          "min": 92.3,
+          "max": 96.7
         }
       }
     },
@@ -77,57 +77,57 @@
         "book": "small.epub",
         "runs": 5,
         "windowVisibleMs": {
-          "median": 199,
-          "min": 196,
-          "max": 202
+          "median": 184,
+          "min": 179,
+          "max": 190
         },
         "firstPageMs": {
-          "median": 551,
-          "min": 547,
-          "max": 553
+          "median": 505,
+          "min": 494,
+          "max": 517
         },
         "peakMemoryMiB": {
-          "median": 233.3,
-          "min": 225.6,
-          "max": 235
+          "median": 233.7,
+          "min": 229.3,
+          "max": 235.1
         }
       },
       "thousand-pages": {
         "book": "thousand-pages.epub",
         "runs": 5,
         "windowVisibleMs": {
-          "median": 194,
-          "min": 191,
-          "max": 195
+          "median": 179,
+          "min": 178,
+          "max": 186
         },
         "firstPageMs": {
-          "median": 573,
-          "min": 553,
-          "max": 597
+          "median": 548,
+          "min": 536,
+          "max": 568
         },
         "peakMemoryMiB": {
-          "median": 236.2,
-          "min": 233.7,
-          "max": 236.9
+          "median": 237.2,
+          "min": 232.5,
+          "max": 237.9
         }
       },
       "image-heavy": {
         "book": "image-heavy.epub",
         "runs": 5,
         "windowVisibleMs": {
-          "median": 195,
-          "min": 193,
-          "max": 206
+          "median": 183,
+          "min": 177,
+          "max": 190
         },
         "firstPageMs": {
-          "median": 658,
-          "min": 605,
-          "max": 674
+          "median": 607,
+          "min": 600,
+          "max": 637
         },
         "peakMemoryMiB": {
-          "median": 266.3,
-          "min": 259.6,
-          "max": 268.8
+          "median": 268.9,
+          "min": 263.6,
+          "max": 269.3
         }
       }
     }
