@@ -145,6 +145,9 @@ int LeanBookApp::Run(HINSTANCE instance, int showCommand) {
     const bool shouldUninitialize = SUCCEEDED(comResult);
     SetCurrentProcessExplicitAppUserModelID(L"LeanBook.Reader");
 
+    // The web view's browser is a process of its own, so it is asked for
+    // first and starts while this one makes its window.
+    StartWebView(false);
     if (!CreateMainWindow(showCommand)) {
         if (shouldUninitialize) {
             CoUninitialize();
@@ -155,7 +158,12 @@ int LeanBookApp::Run(HINSTANCE instance, int showCommand) {
     if (options_.smokeTest) {
         SetTimer(window_, kSmokeTimer, kSmokeTimeoutMs, nullptr);
     }
-    StartWebView(false);
+    SetTimer(window_, kWebViewStartTimer, kWebViewStartTimeoutMs, nullptr);
+    if (webViewRefused_) {
+        WebViewStartFailed();
+    } else {
+        CreateController();  // when the browser is there already
+    }
 
     MSG message = {};
     while (GetMessageW(&message, nullptr, 0, 0) > 0) {
@@ -290,6 +298,7 @@ LRESULT LeanBookApp::HandleWindowMessage(UINT message, WPARAM wParam, LPARAM lPa
 // once more on a second folder inside the first (WebViewStart.h).
 void LeanBookApp::StartWebView(bool onRecoveryFolder) {
     startOnRecoveryFolder_ = onRecoveryFolder;
+    environment_ = nullptr;
     webViewStarted_ = false;
     // A test run may name its own data folder, so a test can start as a
     // first launch on a new profile (LEANBOOK_TEST_DATA_DIR).
@@ -310,9 +319,6 @@ void LeanBookApp::StartWebView(bool onRecoveryFolder) {
         // reader never loads.
         options5->put_EnableTrackingPrevention(FALSE);
     }
-    if (!onRecoveryFolder) {
-        SetTimer(window_, kWebViewStartTimer, kWebViewStartTimeoutMs, nullptr);
-    }
     const bool recovery = onRecoveryFolder;
     const HRESULT started = CreateCoreWebView2EnvironmentWithOptions(
         nullptr, userData.c_str(), environmentOptions.Get(),
@@ -326,36 +332,48 @@ void LeanBookApp::StartWebView(bool onRecoveryFolder) {
                     return S_OK;
                 }
                 environment_ = environment;
-                return environment_->CreateCoreWebView2Controller(
-                    window_,
-                    Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
-                        [this, recovery](HRESULT controllerResult,
-                                         ICoreWebView2Controller* controller) -> HRESULT {
-                            if (recovery != startOnRecoveryFolder_ || webViewStarted_) {
-                                if (controller != nullptr) {
-                                    controller->Close();
-                                }
-                                return S_OK;
-                            }
-                            if (FAILED(controllerResult) || controller == nullptr) {
-                                WebViewStartFailed();
-                                return S_OK;
-                            }
-                            webViewStarted_ = true;
-                            KillTimer(window_, kWebViewStartTimer);
-                            controller_ = controller;
-                            controller_->get_CoreWebView2(&webView_);
-                            ConfigureWebView();
-                            ResizeWebView();
-                            NavigateToReader();
-                            return S_OK;
-                        })
-                        .Get());
+                return CreateController();
             })
             .Get());
     if (FAILED(started)) {
+        if (window_ == nullptr) {
+            webViewRefused_ = true;  // tried again once there is a window
+            return;
+        }
         WebViewStartFailed();
     }
+}
+
+// The view itself, once there are both a browser and a window for it.
+HRESULT LeanBookApp::CreateController() {
+    if (environment_ == nullptr || window_ == nullptr) {
+        return S_OK;
+    }
+    const bool recovery = startOnRecoveryFolder_;
+    return environment_->CreateCoreWebView2Controller(
+        window_,
+        Callback<ICoreWebView2CreateCoreWebView2ControllerCompletedHandler>(
+            [this, recovery](HRESULT controllerResult, ICoreWebView2Controller* controller) -> HRESULT {
+                if (recovery != startOnRecoveryFolder_ || webViewStarted_) {
+                    if (controller != nullptr) {
+                        controller->Close();
+                    }
+                    return S_OK;
+                }
+                if (FAILED(controllerResult) || controller == nullptr) {
+                    WebViewStartFailed();
+                    return S_OK;
+                }
+                webViewStarted_ = true;
+                KillTimer(window_, kWebViewStartTimer);
+                controller_ = controller;
+                controller_->get_CoreWebView2(&webView_);
+                ConfigureWebView();
+                ResizeWebView();
+                NavigateToReader();
+                return S_OK;
+            })
+            .Get());
 }
 
 void LeanBookApp::WebViewStartFailed() {
