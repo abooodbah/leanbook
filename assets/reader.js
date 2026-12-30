@@ -609,6 +609,7 @@
       }
       // The height sets how many columns the text needs.
       fitVerticalWidth(doc, frame);
+      noteSize(doc, frame.style.width + "x" + frame.style.height + "@" + scroller.clientHeight + "+" + overflow);
       if (book.hold) {
         applyHold();
       }

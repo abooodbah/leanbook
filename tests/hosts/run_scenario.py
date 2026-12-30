@@ -217,6 +217,12 @@ SCENARIOS = {
     "bookmarks-vertical": [launch(
         ["japanese-vertical"], actions="textSize:150;chapter:1;scroll:0.4;mark;bookmark;chapter:0;goBookmark:0;release",
         require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(0)])],
+    # Going there again and again, with time for the page to settle after the
+    # reader's first touch, does not move the place.
+    "bookmarks-vertical-again": [launch(
+        ["japanese-vertical"], actions="textSize:150;chapter:1;scroll:0.4;wait:1200;mark;bookmark;" +
+        "chapter:0;goBookmark:0;release;wait:1500;" * 4 + "release",
+        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(0)])],
     # The page of a vertical chapter gets narrower again with its text.
     "vertical-width": [
         launch(["japanese-vertical"], actions="wait:1200"),
