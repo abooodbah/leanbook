@@ -9,7 +9,7 @@ On 2026-12-16 the Japanese and Chinese short descriptions, descriptions, feature
 - Product name (reserved 2026-12-16): LeanBook. The MSIX manifest DisplayName is set to it, and the executable and window title use the same name. It is the same in every language.
 - Store ID: 9NZZJ07BGFM6. Package family name: LeanAppsStudio.LeanBook_q7qj5gk1302xr.
 - Publisher display name: Lean Apps Studio
-- Version in this pack: 0.2.0 (package version 0.2.0.0)
+- Version in this pack: 0.3.0 (package version 0.3.0.0)
 - File type it opens: EPUB books (.epub) without DRM
 - The name, short title and search terms must not contain another vendor's product name. None of the values below do.
 
@@ -104,7 +104,7 @@ LeanBook draws pages with the Microsoft Edge WebView2 Runtime that Windows provi
 
 ### What's new in this version
 
-The first version of LeanBook.
+You can now bookmark places in a book and go back to them. Press Ctrl+D or use the bookmark button. Find is faster.
 
 ### Copyright and trademark info
 
@@ -167,7 +167,7 @@ LeanBook は、Windows に含まれる Microsoft Edge WebView2 ランタイム�
 
 ### What's new in this version
 
-LeanBook の最初のバージョンです。
+本の中の場所にしおりを付けて、あとで戻れるようになりました。Ctrl+D を押すか、しおりのボタンを使います。検索が速くなりました。
 
 ### Copyright and trademark info
 
@@ -230,7 +230,7 @@ LeanBook 使用 Windows 提供的 Microsoft Edge WebView2 运行时绘制页面�
 
 ### What's new in this version
 
-LeanBook 的第一个版本。
+现在可以在书中添加书签，之后回到该位置。按 Ctrl+D 或使用书签按钮。查找速度更快。
 
 ### Copyright and trademark info
 

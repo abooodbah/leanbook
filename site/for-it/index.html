@@ -52,7 +52,7 @@
     <section class="hero" id="top">
       <div class="container prose">
         <h1>LeanBook for IT</h1>
-        <p class="lead">What an administrator needs to deploy or allow LeanBook v0.2.0. Each fact comes from the <a href="https://github.com/abooodbah/leanbook">LeanBook source</a> or its builds on GitHub.</p>
+        <p class="lead">What an administrator needs to deploy or allow LeanBook v0.3.0. Each fact comes from the <a href="https://github.com/abooodbah/leanbook">LeanBook source</a> or its builds on GitHub.</p>
       </div>
     </section>
 
@@ -61,7 +61,7 @@
         <h2 id="get-heading">Where to get it</h2>
         <ul>
           <li>Microsoft Store: product ID <code>9NZZJ07BGFM6</code>, <a href="https://apps.microsoft.com/detail/9NZZJ07BGFM6?cid=leanbook-page">LeanBook in the Microsoft Store</a>. Microsoft signs the Store package.</li>
-          <li>GitHub release: <a href="https://github.com/abooodbah/leanbook/releases/download/v0.2.0/LeanBook-v0.2.0-windows-x64.zip"><code>LeanBook-v0.2.0-windows-x64.zip</code></a> for Windows, and a <code>.deb</code> and an AppImage for Linux on the <a href="https://github.com/abooodbah/leanbook/releases/tag/v0.2.0">release page</a>. The Windows programs in the ZIP are not signed.</li>
+          <li>GitHub release: <a href="https://github.com/abooodbah/leanbook/releases/download/v0.3.0/LeanBook-v0.3.0-windows-x64.zip"><code>LeanBook-v0.3.0-windows-x64.zip</code></a> for Windows, and a <code>.deb</code> and an AppImage for Linux on the <a href="https://github.com/abooodbah/leanbook/releases/tag/v0.3.0">release page</a>. The Windows programs in the ZIP are not signed.</li>
           <li>winget: LeanBook is not in winget yet.</li>
         </ul>
       </div>
@@ -71,9 +71,9 @@
       <div class="container prose">
         <h2 id="verify-heading">Check a download</h2>
         <p>Each release file has a <code>.sha256</code> file beside it. In PowerShell, compare the hash with that file:</p>
-        <pre><code>Get-FileHash LeanBook-v0.2.0-windows-x64.zip -Algorithm SHA256</code></pre>
+        <pre><code>Get-FileHash LeanBook-v0.3.0-windows-x64.zip -Algorithm SHA256</code></pre>
         <p>The release job publishes a build provenance attestation for each file. The GitHub CLI checks a file against it:</p>
-        <pre><code>gh attestation verify LeanBook-v0.2.0-windows-x64.zip --repo abooodbah/leanbook</code></pre>
+        <pre><code>gh attestation verify LeanBook-v0.3.0-windows-x64.zip --repo abooodbah/leanbook</code></pre>
       </div>
     </section>
 
