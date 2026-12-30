@@ -34,6 +34,11 @@
     <control>keyboard</control>
   </supports>
   <releases>
+    <release version="0.3.0" date="2026-12-30">
+      <description>
+        <p>Bookmarks: mark places in a book, list them by chapter and go back to them. Find is faster, and three faults with vertical text and going to a chapter are fixed.</p>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-21">
       <description>
         <p>A Russian interface: LeanBook follows a Russian system language, and Settings has a Language choice for Russian.</p>
