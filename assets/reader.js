@@ -1377,8 +1377,8 @@
     elements.chapterFrame.title = chapterName(index);
     elements.readerPane.dataset.spine = String(index);
     post({ type: "chapter", index: index, cause: cause });
-    updateChapterControls();
     if (sameChapter) {
+      updateChapterControls();
       var element = findFragment(frameDocument(), fragment);
       // The reader asked for another place, so one held before is let go.
       setHold(null);
@@ -1399,6 +1399,7 @@
     hideChapterNote();
     var problem = problemFor(index);
     if (problem) {
+      updateChapterControls();
       // A chapter that cannot be shown is named; the rest of the book reads.
       showChapterNote(t("chapter.missing", { name: chapterName(index) }), problem.path);
       book.loadedUrl = "";
@@ -1415,7 +1416,11 @@
     book.page = 0;
     book.loadedUrl = new URL(book.base + encodePath(book.report.spine[index].path), window.location.href).href;
     elements.docScroller.setAttribute("aria-busy", "true");
+    // The chapter is asked for before the controls are brought up to date:
+    // showing the current entry of the contents lays out the whole page, and
+    // the host can read the chapter in that time.
     elements.chapterFrame.src = book.loadedUrl;
+    updateChapterControls();
   }
 
   function nextChapter() {

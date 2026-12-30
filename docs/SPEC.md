@@ -361,8 +361,9 @@ and range of at least five runs, next to LeanDoc 0.6.1 on the same runner.
   "results":[{"spine":N,"ordinal":N,"before":str,"match":str,"after":str}]}`.
   The reader shows only the answer to its latest query, listed under each
   chapter's name.
-- The core reads every chapter of the spine in order, one at a time, as the
-  reader would receive it (section 4), and keeps only the matches: at most
+- The core reads every chapter of the spine in order, one at a time, through
+  the same allow list as a chapter it serves (section 4) but without writing
+  the chapter, and keeps only the matches: at most
   500, with 40 characters of context on each side. A query is at most
   1,000 bytes and 200 characters once folded.
 - The text searched is the chapter body's text nodes in order, leaving out
