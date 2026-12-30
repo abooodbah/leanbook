@@ -597,7 +597,7 @@
       // the frame's height is fitted to what is left. The page must not
       // scroll up and down: on Windows a vertical scrollbar would take width
       // from the view after it was placed at the right edge.
-      frame.style.width = Math.ceil(doc.documentElement.scrollWidth) + "px";
+      fitVerticalWidth(doc, frame);
       var sheet = window.getComputedStyle(frame.parentElement);
       var padding = parseFloat(sheet.paddingTop) + parseFloat(sheet.paddingBottom);
       var height = Math.max(240, scroller.clientHeight - padding -
@@ -608,7 +608,7 @@
         frame.style.height = Math.max(240, height - overflow) + "px";
       }
       // The height sets how many columns the text needs.
-      frame.style.width = Math.ceil(doc.documentElement.scrollWidth) + "px";
+      fitVerticalWidth(doc, frame);
       if (book.hold) {
         applyHold();
       }
@@ -621,6 +621,18 @@
       if (book.hold) {
         applyHold();
       }
+    }
+  }
+
+  // Makes the frame as wide as a vertical chapter. The chapter's own box is
+  // measured, because its scroll width is never less than the frame's: a
+  // frame that was once too wide, after larger text or a first measure at a
+  // low height, would stay so. What reaches past the box is added.
+  function fitVerticalWidth(doc, frame) {
+    var html = doc.documentElement;
+    frame.style.width = Math.max(32, Math.ceil(html.getBoundingClientRect().width)) + "px";
+    if (html.scrollWidth > html.clientWidth) {
+      frame.style.width = Math.ceil(html.scrollWidth) + "px";
     }
   }
 

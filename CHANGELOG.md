@@ -23,6 +23,8 @@ versioning.
 
 ### Fixed
 
+- The page of a vertical chapter could stay far wider than its text, after
+  larger text was made smaller again or when the first measure came early.
 - Going to the start of the chapter that is open, by its entry in the
   contents, could return to an earlier place when the window changed size.
 
