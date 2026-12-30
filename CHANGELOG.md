@@ -29,6 +29,8 @@ versioning.
 
 - The page of a vertical chapter could stay far wider than its text, after
   larger text was made smaller again or when the first measure came early.
+- On Windows the page of a vertical chapter could switch between two heights,
+  so its text broke into other columns and the place shown moved by one.
 - Going to the start of the chapter that is open, by its entry in the
   contents, could return to an earlier place when the window changed size.
 

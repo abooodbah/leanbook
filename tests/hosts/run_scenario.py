@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -66,6 +67,12 @@ def mark_shown(characters):
         return None if near and probe.get("markInView") == 1 else \
             f"place is {probe.get('place')!r}, marked {probe.get('markedPlace')!r}, in view {probe.get('markInView')}"
     return check
+
+
+def one_height(probe, results):
+    """The page of a vertical chapter was given one height all the time."""
+    heights = set(re.findall(r"x(\d+px)@", probe.get("sizeLog", "")))
+    return None if len(heights) == 1 else f"the page had the heights {sorted(heights)}: {probe.get('sizeLog')!r}"
 
 
 def bookmark_names(*names):
@@ -222,7 +229,7 @@ SCENARIOS = {
     "bookmarks-vertical-again": [launch(
         ["japanese-vertical"], actions="textSize:150;chapter:1;scroll:0.4;wait:1200;mark;bookmark;" +
         "chapter:0;goBookmark:0;release;wait:1500;" * 4 + "release",
-        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(0)])],
+        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(0), one_height])],
     # The page of a vertical chapter gets narrower again with its text.
     "vertical-width": [
         launch(["japanese-vertical"], actions="wait:1200"),
