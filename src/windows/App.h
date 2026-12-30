@@ -48,7 +48,6 @@ private:
     bool CreateMainWindow(int showCommand);
 
     void StartWebView(bool onRecoveryFolder);
-    HRESULT CreateController();
     void WebViewStartFailed();
     void ConfigureWebView();
     void ResizeWebView();
@@ -101,7 +100,6 @@ private:
     Microsoft::WRL::ComPtr<ICoreWebView2> webView_;
     bool startOnRecoveryFolder_ = false;
     bool webViewStarted_ = false;
-    bool webViewRefused_ = false;  // refused before the window was made
 
     settings::Theme theme_ = settings::Theme::System;
     settings::ReadingOptions reading_;
