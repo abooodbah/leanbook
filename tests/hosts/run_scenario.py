@@ -52,17 +52,19 @@ def split_place(place):
     return (parts[1], parts[2], int(parts[3])) if len(parts) == 4 else ("", "", -1)
 
 
-def near_mark(characters):
-    """The first character in view, read from the page itself, is in the
-    marked element and at most this many characters before the marked one:
-    another text size breaks the lines elsewhere."""
+def mark_shown(characters):
+    """The marked character is in view, and the first one in view, read from
+    the page itself, is at most this many characters before it: another text
+    size breaks the lines elsewhere. None leaves the distance out, for a
+    page that starts in an earlier paragraph."""
     def check(probe, results):
         spine, path, offset = split_place(probe.get("place"))
         wanted_spine, wanted_path, wanted = split_place(probe.get("markedPlace"))
         if not wanted_path or probe.get("hold"):
             return f"nothing to compare: marked {probe.get('markedPlace')!r}, hold {probe.get('hold')!r}"
-        near = (spine, path) == (wanted_spine, wanted_path) and 0 <= wanted - offset <= characters
-        return None if near else f"place is {probe.get('place')!r}, marked {probe.get('markedPlace')!r}"
+        near = spine == wanted_spine and (characters is None or (path == wanted_path and 0 <= wanted - offset <= characters))
+        return None if near and probe.get("markInView") == 1 else \
+            f"place is {probe.get('place')!r}, marked {probe.get('markedPlace')!r}, in view {probe.get('markInView')}"
     return check
 
 
@@ -188,7 +190,7 @@ SCENARIOS = {
     "bookmarks": [
         launch(["small"], actions="chapter:2;scroll:0.5;mark;bookmark;chapter:1;goBookmark:0;release",
                require={"chapter": 2, "bookmarks": 1, "bookmarksShown": 1, "status": "Bookmark added."},
-               lines=["0 open", "2 contents", "1 contents", "2 bookmark"], checks=[near_mark(0)]),
+               lines=["0 open", "2 contents", "1 contents", "2 bookmark"], checks=[mark_shown(0)]),
         launch(["small@moved"], actions="chapter:0;goBookmark:0;back",
                require={"chapter": 0, "bookmarks": 1},
                lines=["2 place", "0 contents", "2 bookmark", "0 back"]),
@@ -198,22 +200,29 @@ SCENARIOS = {
                require={"bookmarks": 1, "status": "This place already has a bookmark."},
                lines=["0 place", "2 bookmark", "2 bookmark"], checks=[same_place_as(0)]),
     ],
+    # Within one chapter: Back after going to a bookmark, and the chapter's
+    # own entry in the contents, both leave the bookmark's place.
+    "bookmarks-back": [
+        launch(["small"], actions="chapter:1;scroll:0.3;bookmark;scroll:0.7;mark;goBookmark:0;back",
+               require={"chapter": 1, "hold": ""}, checks=[place_kept]),
+        launch(["small"], actions="goBookmark:0;chapter:1", require={"chapter": 1, "atStart": 1, "place": "v1;1;;0"}),
+    ],
     "bookmarks-text-size": [launch(
         ["small"], actions="chapter:1;scroll:0.4;mark;bookmark;textSize:150;pageWidth:narrow;scroll:0;goBookmark:0;release",
-        require={"chapter": 1, "bookmarks": 1}, checks=[near_mark(200)])],
+        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(200)])],
     "bookmarks-paged": [launch(
         ["thousand-pages"],
         actions="view:paged;chapter:1;page:3;mark;bookmark;page:0;textSize:135;goBookmark:0;release",
-        require={"chapter": 1, "bookmarks": 1, "view": "paged"}, checks=[near_mark(2500), page_shown])],
+        require={"chapter": 1, "bookmarks": 1, "view": "paged"}, checks=[mark_shown(None), page_shown])],
     "bookmarks-vertical": [launch(
         ["japanese-vertical"], actions="chapter:1;scroll:0.4;mark;bookmark;chapter:0;goBookmark:0;release",
-        require={"chapter": 1, "bookmarks": 1}, checks=[near_mark(0)])],
+        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(0)])],
     "bookmarks-vertical-paged": [launch(
         ["japanese-vertical"], actions="view:paged;page:1;mark;bookmark;page:0;goBookmark:0;release",
-        require={"page": 1, "bookmarks": 1}, checks=[near_mark(0), page_shown])],
+        require={"page": 1, "bookmarks": 1}, checks=[mark_shown(0), page_shown])],
     "bookmarks-rtl": [
         launch(["arabic-rtl"], actions="view:paged;page:1;mark;bookmark;page:0;goBookmark:0;release",
-               require={"page": 1, "bookmarks": 1}, checks=[near_mark(0), page_shown]),
+               require={"page": 1, "bookmarks": 1}, checks=[mark_shown(0), page_shown]),
         launch(["arabic-rtl"], actions="chapter:1;goBookmark:0", require={"chapter": 0, "bookmarks": 1},
                checks=[same_place_as(0)]),
     ],

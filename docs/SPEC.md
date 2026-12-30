@@ -225,6 +225,30 @@ when the part is read. The book itself is not changed.
   - Linux: `$XDG_STATE_HOME/leanbook/places.txt` (`~/.local/state` by default)
   - A test run keeps places only in `LEANBOOK_TEST_DATA_DIR`, and none
     without it.
+- **Bookmarks.** A person adds a bookmark at the place shown, sees a book's
+  bookmarks in a list beside the book, goes to one, and removes one. A
+  bookmark is a place, as above, and how far through the chapter's text it
+  is, in thousandths. It is named by the chapter's title in the open book's
+  contents and that share, as in "Chapter 2, 39% into the chapter", so
+  nothing of the book's text is stored. A page number is not used, since it
+  changes with the text size and the window.
+- **Bookmark store.** `bookmarks.txt` beside `places.txt`, a line per
+  bookmark with the book's key, the place, the share and the time it was
+  added (`src/core/Bookmarks.*`). At most 200 bookmarks in a book, 5,000 in
+  all and 1 MiB in the file. At a limit the new bookmark is refused with a
+  message; an old one is never dropped to make room. The same place is not
+  added twice.
+  - Every change is written at once and the reader shows what the host
+    answers. A change that could not be saved is undone, with a message.
+  - A line that breaks the rules is left out when the file is read. Before
+    the host then writes the file, it keeps the old one as
+    `bookmarks-damaged.txt`. A file that is there but cannot be read is not
+    written over.
+  - Clearing the reading positions keeps bookmarks. Settings has a second
+    button that removes the bookmarks of every book, and the kept copy of a
+    damaged file, after a second press within 8 seconds.
+  - Going to a bookmark holds its place as when a book opens, and Back
+    returns to where the reader was.
 - **Saving and finding it.** The reader saves the place 0.4 seconds after
   the view stops moving, when a chapter loads, and when it leaves a book or
   a tab. When a book opens, the host sends the place saved for its key, and
@@ -285,7 +309,9 @@ turn, `click:nextPage`, `click:previousPage`, `click:left` or
 `click:right` for the page's margin, `find:Q`, `findResult:N`,
 `findNext`, `openSettings`, `language:L` to choose a language in
 Settings, `press:K` for a key pressed where the focus is, `noteFocus`,
-`clearPlaces`, `wait:MS`, `mark`); the smoke check runs after
+`clearPlaces`, `bookmark` to add one, `showBookmarks`, `goBookmark:N`,
+`removeBookmark:N`, `clickClearBookmarks`, `back`, `release` to end the
+hold on a place, `wait:MS`, `mark`); the smoke check runs after
 the last one. With `--screenshot`, the screenshot is taken after the
 last step.
 `LEANBOOK_TEST_DROP` names a file the host handles as if it were dropped on
@@ -294,7 +320,7 @@ host to open is printed as `LEANBOOK_EXTERNAL <url>` instead of opened.
 Each chapter the reader shows is printed as `LEANBOOK_CHAPTER <index>
 <cause>`: the spine index and what chose it (`open`, `next`, `previous`,
 `contents`, `link`, `back`, `tab` for a tab shown again at its place,
-`place` for a remembered place, or `find` for a result of Find). A newly opened book shows its first linear
+`place` for a remembered place, `find` for a result of Find, or `bookmark`). A newly opened book shows its first linear
 spine item with the cause `open`, and nothing else. On Windows,
 `LEANBOOK_TEST_DATA_DIR` names the folder that holds the WebView2 profile,
 so a test can start on a new profile; on Linux the `XDG_*_HOME` variables
@@ -306,6 +332,11 @@ only: a web process has said that the request guard runs in it),
 and `rendered` (the
 first chapter of a book has loaded in its frame and been sized; with no
 book, the empty page; with a book that cannot be opened, the error page).
+
+A dispatch of the build workflow with `compare_with` set to a commit builds
+that commit twice and the branch once on one runner, and launches the three
+in turns (`tests/perf/compare.py`). The two builds of one commit show how
+much the runner's figures vary.
 
 Measurements in each pull request come from CI runners and are labelled as
 such: time to a visible window, time to the first readable page, peak memory

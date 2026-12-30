@@ -71,6 +71,22 @@ bool SystemUsesDarkApps() {
     return value == 0;
 }
 
+// Written whole each time to a new file that then replaces the old one.
+bool WriteWhole(const std::filesystem::path& path, const std::string& text) {
+    std::error_code ignored;
+    std::filesystem::create_directories(path.parent_path(), ignored);
+    const std::filesystem::path temporary = path.wstring() + L".new";
+    {
+        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+        file.write(text.data(), static_cast<std::streamsize>(text.size()));
+        file.flush();
+        if (!file) {
+            return false;
+        }
+    }
+    return MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
+}
+
 std::wstring TakeString(LPWSTR raw) {
     std::wstring value = raw == nullptr ? L"" : raw;
     CoTaskMemFree(raw);
@@ -111,6 +127,7 @@ int LeanBookApp::Run(HINSTANCE instance, int showCommand) {
     instance_ = instance;
     LoadSettings();
     LoadPlaces();
+    LoadBookmarks();
     if (options_.testHook) {
         // Steps for the reader in a smoke test, or before a screenshot.
         testActions_ = options_.smokeTest || !options_.screenshotPath.empty()
@@ -691,7 +708,7 @@ void LeanBookApp::OpenBooks(const std::vector<std::wstring>& paths) {
 
 void LeanBookApp::OpenBook(const std::wstring& path) {
     const std::string name = WideToUtf8(std::filesystem::path(path).filename().wstring());
-    PostJson(library_.Open(OpenBookFile(path), name, &places_));
+    PostJson(library_.Open(OpenBookFile(path), name, &places_, &bookmarks_));
 }
 
 // A dropped book opens as a tab; anything else gets a word.
@@ -840,6 +857,12 @@ void LeanBookApp::HandleWebMessage(ICoreWebView2WebMessageReceivedEventArgs* arg
         places_.Clear();
         SavePlaces();
         PostJson("{\"type\":\"placesCleared\"}");
+    } else if (type == "addBookmark") {
+        ChangeBookmark(core::BookmarkChange::Add, *parsed);
+    } else if (type == "removeBookmark") {
+        ChangeBookmark(core::BookmarkChange::Remove, *parsed);
+    } else if (type == "clearBookmarks") {
+        ClearBookmarks();
     } else if (type == "setTheme") {
         const std::string name = host_json::GetString(*parsed, "theme").value_or("");
         if (settings::IsThemeName(name)) {
@@ -997,24 +1020,80 @@ void LeanBookApp::LoadPlaces() {
     places_.Load(text);
 }
 
-// Written whole each time to a new file that then replaces the old one.
 void LeanBookApp::SavePlaces() const {
+    if (!placesPath_.empty()) {
+        WriteWhole(placesPath_, places_.Serialize());
+    }
+}
+
+void LeanBookApp::LoadBookmarks() {
     if (placesPath_.empty()) {
         return;
     }
-    const std::filesystem::path path(placesPath_);
-    std::error_code ignored;
-    std::filesystem::create_directories(path.parent_path(), ignored);
-    const std::filesystem::path temporary = path.wstring() + L".new";
-    {
-        std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        const std::string text = places_.Serialize();
-        file.write(text.data(), static_cast<std::streamsize>(text.size()));
-        if (!file) {
-            return;
+    const std::filesystem::path path = std::filesystem::path(placesPath_).parent_path() / L"bookmarks.txt";
+    bookmarksPath_ = path.wstring();
+    WIN32_FILE_ATTRIBUTE_DATA found = {};
+    if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &found)) {
+        const DWORD error = GetLastError();
+        bookmarksReadable_ = error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND;
+        return;
+    }
+    std::ifstream file(path, std::ios::binary);
+    // One byte more than is used, so the store sees a file that is too large.
+    const std::size_t most = core::kMaximumBookmarksFileBytes + 1;
+    std::string text(found.nFileSizeHigh != 0 ? most : (std::min)(most, static_cast<std::size_t>(found.nFileSizeLow)), '\0');
+    file.read(text.data(), static_cast<std::streamsize>(text.size()));
+    text.resize(static_cast<std::size_t>(file.gcount()));
+    bookmarksReadable_ = file.is_open() && !file.bad();
+    bookmarks_.Load(text);
+}
+
+// A damaged file is kept as bookmarks-damaged.txt before the first write.
+bool LeanBookApp::SaveBookmarks(const std::string& text) {
+    if (bookmarksPath_.empty()) {
+        return true;  // a test run that keeps nothing
+    }
+    if (!bookmarksReadable_) {
+        return false;
+    }
+    if (bookmarks_.Damaged()) {
+        const std::filesystem::path kept = std::filesystem::path(bookmarksPath_).parent_path() / L"bookmarks-damaged.txt";
+        if (!CopyFileW(bookmarksPath_.c_str(), kept.c_str(), FALSE)) {
+            return false;
         }
     }
-    MoveFileExW(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    if (!WriteWhole(bookmarksPath_, text)) {
+        return false;
+    }
+    bookmarks_.ForgetDamage();
+    return true;
+}
+
+void LeanBookApp::ChangeBookmark(core::BookmarkChange change, const host_json::Object& message) {
+    const std::string answer = core::ChangeBookmarks(
+        bookmarks_, change, host_json::GetString(message, "key").value_or(""),
+        host_json::GetString(message, "place").value_or(""), host_json::GetUnsigned(message, "permille").value_or(0),
+        static_cast<std::uint64_t>(_time64(nullptr)), [this](const std::string& text) { return SaveBookmarks(text); });
+    if (!answer.empty()) {
+        PostJson(answer);
+    }
+}
+
+// Every bookmark goes, with the copy of a damaged file.
+void LeanBookApp::ClearBookmarks() {
+    const bool cleared = core::ClearBookmarks(bookmarks_, [this](const std::string& text) {
+        if (bookmarksPath_.empty()) {
+            return true;
+        }
+        std::error_code error;
+        std::filesystem::remove(std::filesystem::path(bookmarksPath_).parent_path() / L"bookmarks-damaged.txt", error);
+        return !error && WriteWhole(bookmarksPath_, text);
+    });
+    if (cleared) {
+        bookmarks_.ForgetDamage();
+        bookmarksReadable_ = true;
+    }
+    PostJson(cleared ? "{\"type\":\"bookmarksCleared\",\"ok\":true}" : "{\"type\":\"bookmarksCleared\",\"ok\":false}");
 }
 
 void LeanBookApp::SaveSettings() const {

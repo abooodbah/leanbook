@@ -71,7 +71,7 @@ Each later release is a new submission with the new `.msix` and the
 - The Store version installs next to a ZIP installation without conflict.
   They are separate copies; Windows lets the user pick which one opens
   `.epub` files.
-- Settings live under `HKCU\Software\LeanBook`, and the reading places and
-  the WebView2 data under `%LOCALAPPDATA%\LeanBook`. In the packaged app
+- Settings live under `HKCU\Software\LeanBook`, and the reading places,
+  the bookmarks and the WebView2 data under `%LOCALAPPDATA%\LeanBook`. In the packaged app
   Windows keeps these in the package's own storage and removes them on
   uninstall.

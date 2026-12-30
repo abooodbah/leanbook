@@ -136,7 +136,7 @@ if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
   # (tests/hosts/run_scenario.py).
   set(LEANBOOK_SCENARIOS tabs same-book place clear-places text-options drop drop-not-book
     paged paged-keys paged-snap paged-chapters paged-columns paged-vertical paged-rtl find find-paged
-    bookmarks bookmarks-text-size bookmarks-paged bookmarks-vertical bookmarks-vertical-paged bookmarks-rtl
+    bookmarks bookmarks-back bookmarks-text-size bookmarks-paged bookmarks-vertical bookmarks-vertical-paged bookmarks-rtl
     bookmarks-remove bookmarks-clear bookmarks-damaged
     find-none language-zh language-ja language-switch keyboard announce names)
   # Windows high contrast is emulated through WebView2; WebKitGTK has none.

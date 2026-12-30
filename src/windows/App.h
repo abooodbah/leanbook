@@ -11,6 +11,8 @@
 
 #include "WebView2.h"
 #include "core/Library.h"
+#include "core/Bookmarks.h"
+#include "core/HostJson.h"
 #include "core/Places.h"
 #include "core/ReaderSettings.h"
 
@@ -67,6 +69,10 @@ private:
     void SendEmpty();
     void LoadPlaces();
     void SavePlaces() const;
+    void LoadBookmarks();
+    bool SaveBookmarks(const std::string& text);
+    void ChangeBookmark(core::BookmarkChange change, const host_json::Object& message);
+    void ClearBookmarks();
     void OpenDroppedFile(const std::wstring& path);
     void TestDrop();
     void SendStatus(std::string_view message, std::string_view tone);
@@ -101,6 +107,11 @@ private:
     // in LEANBOOK_TEST_DATA_DIR, and none without it.
     core::PlaceStore places_;
     std::wstring placesPath_;
+    // Bookmarks, in a file of their own beside the places. A file that is
+    // there but cannot be read is never written over.
+    core::BookmarkStore bookmarks_;
+    std::wstring bookmarksPath_;
+    bool bookmarksReadable_ = true;
     // Test runs only: the reader's steps (LEANBOOK_TEST_ACTIONS), and a file
     // to drop on the window once the first page shows (LEANBOOK_TEST_DROP).
     std::string testActions_;

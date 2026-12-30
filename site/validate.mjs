@@ -148,7 +148,7 @@ for (const fact of [
   storeUrl, "LeanAppsStudio.LeanBook_q7qj5gk1302xr",
   `gh attestation verify LeanBook-v${version}-windows-x64.zip --repo abooodbah/leanbook`,
   "installer\\install.ps1 -Quiet", "%LOCALAPPDATA%\\Programs\\LeanBook\\uninstall.ps1\" -Quiet",
-  "HKCU\\Software\\LeanBook", "%LOCALAPPDATA%\\LeanBook\\places.txt", "%LOCALAPPDATA%\\LeanBook\\WebView2",
+  "HKCU\\Software\\LeanBook", "%LOCALAPPDATA%\\LeanBook\\places.txt", "%LOCALAPPDATA%\\LeanBook\\bookmarks.txt", "%LOCALAPPDATA%\\LeanBook\\WebView2",
   "~/.config/leanbook", "~/.local/state/leanbook", "not in winget yet",
 ]) {
   check(forIt.includes(fact), `for-it/index.html must state: ${fact}`);

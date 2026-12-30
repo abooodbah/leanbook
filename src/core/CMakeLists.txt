@@ -21,6 +21,7 @@ target_compile_definitions(leanbook_vendor_config INTERFACE
   PUGIXML_NO_XPATH)
 
 set(LEANBOOK_CORE_SOURCES
+  Bookmarks.cpp
   ByteSource.cpp
   Css.cpp
   Entities.cpp

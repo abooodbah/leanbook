@@ -6,13 +6,6 @@
 #include <string>
 #include <vector>
 
-#if !__has_include("core/Bookmarks.h")
-int main() {
-    std::cout << "FAIL: the core has no bookmark store (src/core/Bookmarks.h)\n";
-    return 1;
-}
-#else
-
 #include "TestZip.h"
 #include "core/Bookmarks.h"
 #include "core/Library.h"
@@ -217,4 +210,3 @@ int main() {
     std::cout << checks << " bookmark checks, " << failures << " failed\n";
     return failures == 0 ? 0 : 1;
 }
-#endif
