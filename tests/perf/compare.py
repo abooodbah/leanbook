@@ -29,6 +29,7 @@ import json
 import os
 import random
 import re
+import shutil
 import statistics
 import subprocess
 import sys
@@ -133,11 +134,13 @@ def first_page(build: Build, book: Path) -> float:
 
 
 def find_in_app(build: Build, book: Path) -> float:
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as data:
-        run = subprocess.run([build.app, "--smoke-test", str(book)], capture_output=True, timeout=120,
-                             env=build.environment(LEANBOOK_TEST_ACTIONS=f"find:{NO_MATCH}", LEANBOOK_SMOKE_EXPECT="book",
-                                                   LEANBOOK_TEST_DATA_DIR=data))
+    data = tempfile.mkdtemp(prefix="leanbook-find-")
+    run = subprocess.run([build.app, "--smoke-test", str(book)], capture_output=True, timeout=120,
+                         env=build.environment(LEANBOOK_TEST_ACTIONS=f"find:{NO_MATCH}", LEANBOOK_SMOKE_EXPECT="book",
+                                               LEANBOOK_TEST_DATA_DIR=data))
     settle()
+    # The browser may still hold files of its profile there.
+    shutil.rmtree(data, ignore_errors=True)
     match = SMOKE_LINE.search((run.stderr + b"\n" + run.stdout).decode("utf-8", "replace"))
     probe = read_probe(match.group(2)) if match else {}
     if probe.get("findResults") != 0 or probe.get("findMs", -1) < 0:
