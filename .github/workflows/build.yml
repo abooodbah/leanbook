@@ -11,17 +11,22 @@ on:
       - 'v*'
   pull_request:
   workflow_dispatch:
+    inputs:
+      compare_with:
+        description: "Only compare the speed of this branch with this commit (full SHA)"
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.ref }}-${{ inputs.compare_with }}
   cancel-in-progress: true
 
 jobs:
   windows:
     name: Windows x64
+    if: ${{ !inputs.compare_with }}
     runs-on: windows-latest
     timeout-minutes: 75
 
@@ -142,6 +147,7 @@ jobs:
 
   linux:
     name: Linux x86-64
+    if: ${{ !inputs.compare_with }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
 
@@ -310,6 +316,7 @@ jobs:
 
   core-fuzz:
     name: Core under sanitizers and fuzzing
+    if: ${{ !inputs.compare_with }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
 
@@ -360,6 +367,7 @@ jobs:
 
   core-macos:
     name: Core on macOS (no host)
+    if: ${{ !inputs.compare_with }}
     runs-on: macos-latest
     timeout-minutes: 20
 
@@ -372,6 +380,94 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLEANBOOK_BUILD_HOSTS=OFF
           cmake --build build --parallel
           ctest --test-dir build --output-on-failure
+
+  compare:
+    name: Speed before and after, ${{ matrix.system }}
+    # Builds the given commit twice and this branch once on one runner, then
+    # launches the three in turns (tests/perf/compare.py). The two builds of
+    # the given commit show how much the runner's figures vary.
+    if: ${{ inputs.compare_with }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: Linux
+            runner: ubuntu-24.04
+          - system: Windows
+            runner: windows-latest
+
+    steps:
+      - name: Check out this branch
+        uses: actions/checkout@v7
+        with:
+          path: after
+
+      - name: Check out the commit to compare with
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.compare_with }}
+          path: before
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+
+      - name: Install GTK, WebKitGTK and Valgrind
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake dbus-x11 libgtk-4-dev \
+            libwebkitgtk-6.0-dev ninja-build pkg-config valgrind xauth xvfb
+
+      - name: Build and compare on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          for tree in before after; do
+            (cd "$tree" && npm ci --ignore-scripts --no-audit --no-fund)
+          done
+          for build in before:before again:before after:after; do
+            cmake -S "${build#*:}" -B "build-${build%:*}" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+            cmake --build "build-${build%:*}" --parallel
+          done
+          export WEBKIT_DISABLE_COMPOSITING_MODE=1 GTK_A11Y=none XDG_CACHE_HOME="$RUNNER_TEMP/cache"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/config" XDG_STATE_HOME="$RUNNER_TEMP/state"
+          python3 after/tests/fixtures/make_books.py "$RUNNER_TEMP/books" --only small thousand-pages
+          xvfb-run -a -s "-screen 0 1280x900x24" dbus-run-session -- python3 after/tests/perf/compare.py \
+            --build before=build-before --build again=build-again --build after=build-after \
+            --books "$RUNNER_TEMP/books" --rounds 24 --memory-rounds 12 --instructions --out compare
+          cat compare/*.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build and compare on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          foreach ($tree in 'before', 'after') {
+            Push-Location $tree
+            npm ci --ignore-scripts --no-audit --no-fund
+            ./scripts/Get-WebView2Sdk.ps1
+            Pop-Location
+          }
+          foreach ($build in @('before', 'before'), @('again', 'before'), @('after', 'after')) {
+            cmake -S $build[1] -B "build-$($build[0])" -A x64 -DBUILD_TESTING=OFF '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded$<$<CONFIG:Debug>:Debug>'
+            cmake --build "build-$($build[0])" --config Release --parallel
+          }
+          python after/tests/fixtures/make_books.py "$env:RUNNER_TEMP/books" --only small thousand-pages
+          python after/tests/perf/compare.py --build before=build-before --build again=build-again --build after=build-after `
+            --books "$env:RUNNER_TEMP/books" --rounds 24 --memory-rounds 12 --out compare
+          Get-Content compare/*.md | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
+      - name: Upload the figures
+        uses: actions/upload-artifact@v7
+        with:
+          name: compare-${{ matrix.system }}
+          path: compare/
+          retention-days: 90
 
   release:
     name: Draft one verified release
