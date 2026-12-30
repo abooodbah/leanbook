@@ -216,9 +216,7 @@ SCENARIOS = {
         require={"chapter": 1, "bookmarks": 1, "view": "paged"}, checks=[mark_shown(None), page_shown])],
     "bookmarks-vertical": [launch(
         ["japanese-vertical"], actions="textSize:150;chapter:1;scroll:0.4;mark;bookmark;chapter:0;goBookmark:0;release",
-        # Within a column of 26 characters: the frame's height, and so where
-        # the lines break, can differ a little between two visits.
-        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(26)])],
+        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(0)])],
     # The page of a vertical chapter gets narrower again with its text.
     "vertical-width": [
         launch(["japanese-vertical"], actions="wait:1200"),
