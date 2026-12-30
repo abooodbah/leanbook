@@ -135,7 +135,9 @@ if(BUILD_TESTING AND LEANBOOK_ENABLE_GUI_TESTS)
   # Reader features in the real window: tabs, places, text options, drops
   # (tests/hosts/run_scenario.py).
   set(LEANBOOK_SCENARIOS tabs same-book place clear-places text-options drop drop-not-book
-    paged paged-keys paged-snap paged-chapters paged-columns paged-vertical paged-rtl find find-paged
+    paged paged-keys paged-snap paged-chapters paged-columns paged-vertical vertical-width paged-rtl find find-paged
+    bookmarks bookmarks-back bookmarks-text-size bookmarks-paged bookmarks-vertical bookmarks-vertical-again bookmarks-vertical-paged bookmarks-rtl
+    bookmarks-remove bookmarks-clear bookmarks-damaged
     find-none language-zh language-ja language-switch keyboard announce names)
   # Windows high contrast is emulated through WebView2; WebKitGTK has none.
   set(LEANBOOK_WINDOWS_SCENARIOS ${LEANBOOK_SCENARIOS} high-contrast)

@@ -59,6 +59,7 @@ designed.
 - The contents are at the side, with the current chapter marked.
 - The view scrolls by default. The paged view shows one or two columns.
   Next and previous page and chapter work by key, wheel and click.
+- Bookmarks, listed beside the book by chapter and how far into it.
 - The place in each book is kept, and it survives a change of text size or
   window width. It is kept for the book, not for the file, so it follows a
   book that is moved or renamed. Back returns after a link or a footnote.
@@ -86,6 +87,7 @@ designed.
 | Alt+Page Down | Next chapter |
 | Alt+Page Up | Previous chapter |
 | Alt+Left | Back after following a link |
+| Ctrl+D | Bookmark this place |
 | Page Down, Space | Next page, or down a screen |
 | Page Up, Shift+Space | Previous page, or up a screen |
 | Down | Next page, or down a line |
@@ -139,10 +141,11 @@ screen reader, with touch, or under a real high contrast theme.
 - A book is opened read-only and is never changed or unpacked to disk.
   Limits on the number of entries, their sizes and their compression make a
   ZIP bomb fail quickly with a message.
-- The reading positions stay on the computer, with no text from the books:
-  `%LOCALAPPDATA%\LeanBook\places.txt` on Windows and
-  `~/.local/state/leanbook/places.txt` on Linux. Settings have a button
-  that forgets them all.
+- The reading positions and the bookmarks stay on the computer, with no text
+  from the books: `places.txt` and `bookmarks.txt` in
+  `%LOCALAPPDATA%\LeanBook` on Windows and in `~/.local/state/leanbook` on
+  Linux. Settings have a button that forgets all reading positions, which
+  leaves the bookmarks, and one that removes all bookmarks.
 
 ### Privacy policy
 
@@ -218,10 +221,11 @@ gh attestation verify LeanBook-v0.2.0-linux-x86_64.deb --repo abooodbah/leanbook
 - Windows: run `%LOCALAPPDATA%\Programs\LeanBook\uninstall.ps1` with the
   same `powershell.exe` command as the installer. It removes the program,
   the file type entries, the settings key `HKCU\Software\LeanBook` and the
-  web view's data. It keeps the reading positions in
-  `%LOCALAPPDATA%\LeanBook\places.txt`; delete that file to remove them.
+  web view's data. It keeps the reading positions and the bookmarks, in
+  `places.txt` and `bookmarks.txt` in `%LOCALAPPDATA%\LeanBook`; delete those
+  files to remove them.
 - Linux: `sudo apt remove leanbook`, or delete the AppImage. The settings
-  are in `~/.config/leanbook` and the reading positions in
+  are in `~/.config/leanbook` and the reading positions and bookmarks in
   `~/.local/state/leanbook`.
 
 ## Measured footprint

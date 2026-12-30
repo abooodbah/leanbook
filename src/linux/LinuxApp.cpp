@@ -47,7 +47,8 @@ std::filesystem::path SettingsPath() {
     return std::filesystem::path(g_get_user_config_dir()) / "leanbook" / "settings.ini";
 }
 
-// The remembered places: $XDG_STATE_HOME/leanbook/places.txt. A test run
+// The remembered places: $XDG_STATE_HOME/leanbook/places.txt, with the
+// bookmarks beside it in bookmarks.txt. A test run
 // keeps them in LEANBOOK_TEST_DATA_DIR, or nowhere.
 std::filesystem::path PlacesPath(bool testRun) {
     if (testRun) {
@@ -56,6 +57,13 @@ std::filesystem::path PlacesPath(bool testRun) {
                                                      : std::filesystem::path();
     }
     return std::filesystem::path(g_get_user_state_dir()) / "leanbook" / "places.txt";
+}
+
+// Written whole each time: a small file, replaced in one step.
+bool WriteWhole(const std::filesystem::path& path, const std::string& text) {
+    std::error_code ignored;
+    std::filesystem::create_directories(path.parent_path(), ignored);
+    return g_file_set_contents(path.c_str(), text.data(), static_cast<gssize>(text.size()), nullptr) != FALSE;
 }
 
 void FinishResponse(WebKitURISchemeRequest* request, GBytes* body, guint status,
@@ -163,6 +171,7 @@ void LinuxApp::OnWindowFinalized(gpointer data, GObject*) {
 void LinuxApp::Initialize() {
     LoadSettings();
     LoadPlaces();
+    LoadBookmarks();
     assetRoot_ = FindAssetRoot();
     if (options_.testHook) {
         const char* actions = g_getenv("LEANBOOK_TEST_ACTIONS");
@@ -316,7 +325,7 @@ void LinuxApp::OpenBook(const std::filesystem::path& path) {
     gchar* display = g_filename_display_basename(path.c_str());
     const std::string name = display != nullptr ? display : "";
     g_free(display);
-    PostJson(library_.Open(core::FileSource::Open(path), name, &places_));
+    PostJson(library_.Open(core::FileSource::Open(path), name, &places_, &bookmarks_));
 }
 
 gboolean LinuxApp::OnDrop(GtkDropTarget*, const GValue* value, double, double, gpointer data) {
@@ -754,6 +763,12 @@ void LinuxApp::HandleMessage(JSCValue* message) {
         places_.Clear();
         SavePlaces();
         PostJson("{\"type\":\"placesCleared\"}");
+    } else if (type == "addBookmark") {
+        ChangeBookmark(core::BookmarkChange::Add, *parsed);
+    } else if (type == "removeBookmark") {
+        ChangeBookmark(core::BookmarkChange::Remove, *parsed);
+    } else if (type == "clearBookmarks") {
+        ClearBookmarks();
     } else if (type == "chapter") {
         // A test run prints each chapter the reader shows and what chose it.
         const std::optional<unsigned> index = host_json::GetUnsigned(*parsed, "index");
@@ -899,15 +914,78 @@ void LinuxApp::LoadPlaces() {
     g_free(contents);
 }
 
-// Written whole each time: a small file, replaced in one step.
 void LinuxApp::SavePlaces() const {
+    if (!placesPath_.empty()) {
+        WriteWhole(placesPath_, places_.Serialize());
+    }
+}
+
+void LinuxApp::LoadBookmarks() {
     if (placesPath_.empty()) {
         return;
     }
-    std::error_code ignored;
-    std::filesystem::create_directories(placesPath_.parent_path(), ignored);
-    const std::string text = places_.Serialize();
-    g_file_set_contents(placesPath_.c_str(), text.data(), static_cast<gssize>(text.size()), nullptr);
+    bookmarksPath_ = placesPath_.parent_path() / "bookmarks.txt";
+    gchar* contents = nullptr;
+    gsize length = 0;
+    GError* error = nullptr;
+    if (g_file_get_contents(bookmarksPath_.c_str(), &contents, &length, &error)) {
+        bookmarks_.Load(std::string_view(contents, length));
+    } else {
+        bookmarksReadable_ = g_error_matches(error, G_FILE_ERROR, G_FILE_ERROR_NOENT) != FALSE;
+    }
+    g_clear_error(&error);
+    g_free(contents);
+}
+
+// A damaged file is kept as bookmarks-damaged.txt before the first write.
+bool LinuxApp::SaveBookmarks(const std::string& text) {
+    if (bookmarksPath_.empty()) {
+        return true;  // a test run that keeps nothing
+    }
+    if (!bookmarksReadable_) {
+        return false;
+    }
+    if (bookmarks_.Damaged()) {
+        std::error_code error;
+        std::filesystem::copy_file(bookmarksPath_, bookmarksPath_.parent_path() / "bookmarks-damaged.txt",
+                                   std::filesystem::copy_options::overwrite_existing, error);
+        if (error) {
+            return false;
+        }
+    }
+    if (!WriteWhole(bookmarksPath_, text)) {
+        return false;
+    }
+    bookmarks_.ForgetDamage();
+    return true;
+}
+
+void LinuxApp::ChangeBookmark(core::BookmarkChange change, const host_json::Object& message) {
+    const std::string answer = core::ChangeBookmarks(
+        bookmarks_, change, host_json::GetString(message, "key").value_or(""),
+        host_json::GetString(message, "place").value_or(""), host_json::GetUnsigned(message, "permille").value_or(0),
+        static_cast<std::uint64_t>(g_get_real_time() / G_USEC_PER_SEC),
+        [this](const std::string& text) { return SaveBookmarks(text); });
+    if (!answer.empty()) {
+        PostJson(answer);
+    }
+}
+
+// Every bookmark goes, with the copy of a damaged file.
+void LinuxApp::ClearBookmarks() {
+    const bool cleared = core::ClearBookmarks(bookmarks_, [this](const std::string& text) {
+        if (bookmarksPath_.empty()) {
+            return true;
+        }
+        std::error_code error;
+        std::filesystem::remove(bookmarksPath_.parent_path() / "bookmarks-damaged.txt", error);
+        return !error && WriteWhole(bookmarksPath_, text);
+    });
+    if (cleared) {
+        bookmarks_.ForgetDamage();
+        bookmarksReadable_ = true;
+    }
+    PostJson(cleared ? "{\"type\":\"bookmarksCleared\",\"ok\":true}" : "{\"type\":\"bookmarksCleared\",\"ok\":false}");
 }
 
 void LinuxApp::SaveSettings() const {

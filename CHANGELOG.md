@@ -3,6 +3,37 @@
 All notable LeanBook changes are recorded here. The project follows semantic
 versioning.
 
+## [Unreleased]
+
+### Added
+
+- Bookmarks. The bookmark button beside the contents, or Ctrl+D, marks the
+  place shown. The Bookmarks list of a book names each one by its chapter
+  and how far into the chapter it is, goes to it on a click, and removes it.
+  A bookmark works in both views, in right-to-left and vertical books, and
+  after a change of text size, and stays with a moved or renamed file.
+- Bookmarks are kept in a file of their own on the computer, with no text
+  from the books. Forgetting the reading positions leaves them, and Settings
+  has a separate button that removes them all.
+
+### Changed
+
+- Find is now on the row of the button that hides the contents, so that the
+  Contents and Bookmarks choice takes no extra room.
+- Find reads a book's text without building each chapter's page first. A
+  search through the whole 1,000-page test book, for a word that is not in
+  it, takes 39% to 49% less time on Linux and 53% to 59% less on Windows, in
+  two runs on the build machines.
+
+### Fixed
+
+- The page of a vertical chapter could stay far wider than its text, after
+  larger text was made smaller again or when the first measure came early.
+- On Windows the page of a vertical chapter could switch between two heights,
+  so its text broke into other columns and the place shown moved by one.
+- Going to the start of the chapter that is open, by its entry in the
+  contents, could return to an earlier place when the window changed size.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

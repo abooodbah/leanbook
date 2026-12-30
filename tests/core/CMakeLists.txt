@@ -1,4 +1,5 @@
-# The core's tests: built-in books in CoreTests.cpp, what the reader receives
+# The core's tests: built-in books in CoreTests.cpp, bookmarks in
+# BookmarkTests.cpp, what the reader receives
 # in ServeTests.cpp, books written by tests/fixtures/make_books.py, and an
 # optional libFuzzer harness.
 
@@ -7,6 +8,12 @@ target_compile_features(leanbook_core_tests PRIVATE cxx_std_17)
 target_compile_options(leanbook_core_tests PRIVATE ${LEANBOOK_CORE_WARNINGS})
 target_link_libraries(leanbook_core_tests PRIVATE leanbook_core leanbook_vendor_config)
 add_test(NAME leanbook-core COMMAND leanbook_core_tests)
+
+add_executable(leanbook_bookmark_tests BookmarkTests.cpp TestZip.cpp)
+target_compile_features(leanbook_bookmark_tests PRIVATE cxx_std_17)
+target_compile_options(leanbook_bookmark_tests PRIVATE ${LEANBOOK_CORE_WARNINGS})
+target_link_libraries(leanbook_bookmark_tests PRIVATE leanbook_core leanbook_vendor_config)
+add_test(NAME leanbook-bookmarks COMMAND leanbook_bookmark_tests)
 
 add_executable(leanbook_serve_tests ServeTests.cpp TestZip.cpp)
 target_compile_features(leanbook_serve_tests PRIVATE cxx_std_17)
@@ -29,6 +36,10 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME leanbook-core-books
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/fixtures/check_books.py
             $<TARGET_FILE:leanbook-inspect> ${CMAKE_CURRENT_BINARY_DIR}/books)
+  add_test(NAME leanbook-find-books
+    COMMAND leanbook_find_tests ${CMAKE_CURRENT_BINARY_DIR}/books)
+  set_tests_properties(leanbook-core-books PROPERTIES FIXTURES_SETUP leanbook-books)
+  set_tests_properties(leanbook-find-books PROPERTIES FIXTURES_REQUIRED leanbook-books)
 endif()
 
 # A libFuzzer harness for OpenBook and ReadPart. Clang only.

@@ -95,7 +95,7 @@
         <pre><code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\installer\install.ps1 -Quiet</code></pre>
         <p><code>-ValidateOnly</code> lists what it would register and changes nothing. To uninstall silently:</p>
         <pre><code>powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%LOCALAPPDATA%\Programs\LeanBook\uninstall.ps1" -Quiet</code></pre>
-        <p>Uninstall keeps the reading positions file. The Microsoft Store package leaves the installer out.</p>
+        <p>Uninstall keeps the reading positions and bookmarks files. The Microsoft Store package leaves the installer out.</p>
       </div>
     </section>
 
@@ -105,8 +105,9 @@
         <ul>
           <li><code>HKCU\Software\LeanBook</code>: settings, such as the theme, the view and recent files.</li>
           <li><code>%LOCALAPPDATA%\LeanBook\places.txt</code>: the reading position in each book, with no text from the book.</li>
+          <li><code>%LOCALAPPDATA%\LeanBook\bookmarks.txt</code>: the bookmarks, with no text from the book.</li>
           <li><code>%LOCALAPPDATA%\LeanBook\WebView2</code>: the web runtime's data folder.</li>
-          <li>Linux: <code>~/.config/leanbook</code> for settings and <code>~/.local/state/leanbook</code> for reading positions.</li>
+          <li>Linux: <code>~/.config/leanbook</code> for settings and <code>~/.local/state/leanbook</code> for reading positions and bookmarks.</li>
         </ul>
       </div>
     </section>

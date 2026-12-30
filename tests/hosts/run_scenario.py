@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -26,9 +27,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run_book import MAKE_BOOKS, SMOKE_LINE, read_probe  # noqa: E402
 
 
-def launch(books, actions="", drop="", require=None, lines=None, checks=None, env=None):
+def launch(books, actions="", drop="", require=None, lines=None, checks=None, env=None, write=None, files=None):
+    """write holds files of the profile to write before the launch, and files
+    what each must be after it: its exact text, or None for no such file."""
     return {"books": books, "actions": actions, "drop": drop, "require": require or {},
-            "lines": lines, "checks": checks or [], "env": env or {}}
+            "lines": lines, "checks": checks or [], "env": env or {}, "write": write or {}, "files": files or {}}
 
 
 def same_place_as(index):
@@ -43,6 +46,40 @@ def place_kept(probe, results):
     """The place after the steps is the one marked before them."""
     marked, place = probe.get("markedPlace"), probe.get("place")
     return None if marked and place == marked and not place.endswith(";;0") else f"place is {place!r}, marked {marked!r}"
+
+
+def split_place(place):
+    parts = str(place).split(";")
+    return (parts[1], parts[2], int(parts[3])) if len(parts) == 4 else ("", "", -1)
+
+
+def mark_shown(characters):
+    """The marked character is in view, and the first one in view, read from
+    the page itself, is at most this many characters before it: another text
+    size breaks the lines elsewhere. None leaves the distance out, for a
+    page that starts in an earlier paragraph."""
+    def check(probe, results):
+        spine, path, offset = split_place(probe.get("place"))
+        wanted_spine, wanted_path, wanted = split_place(probe.get("markedPlace"))
+        if not wanted_path or probe.get("hold"):
+            return f"nothing to compare: marked {probe.get('markedPlace')!r}, hold {probe.get('hold')!r}"
+        near = spine == wanted_spine and (characters is None or (path == wanted_path and 0 <= wanted - offset <= characters))
+        return None if near and probe.get("markInView") == 1 else \
+            f"place is {probe.get('place')!r}, marked {probe.get('markedPlace')!r}, in view {probe.get('markInView')}"
+    return check
+
+
+def one_height(probe, results):
+    """The page of a vertical chapter was given one height all the time."""
+    heights = set(re.findall(r"x(\d+px)@", probe.get("sizeLog", "")))
+    return None if len(heights) == 1 else f"the page had the heights {sorted(heights)}: {probe.get('sizeLog')!r}"
+
+
+def bookmark_names(*names):
+    def check(probe, results):
+        shown = probe.get("bookmarkNames")
+        return None if shown == list(names) else f"bookmarks are named {shown!r}, expected {list(names)!r}"
+    return check
 
 
 def text_scaled(factor):
@@ -152,6 +189,89 @@ SCENARIOS = {
         launch(["small"], actions="chapter:2;scroll:0.5;clearPlaces", require={"chapter": 2},
                lines=["0 open", "2 contents"]),
         launch(["small"], require={"chapter": 0, "atStart": 1}, lines=["0 open"]),
+    ],
+    # Bookmarks: one is added, named by its chapter and how far into it, and
+    # gone to from another chapter; "release" ends the hold, so the place is
+    # read from the page. Back returns to where the reader was. The next
+    # launch, even from a renamed copy of the file, still has it.
+    "bookmarks": [
+        launch(["small"], actions="chapter:2;scroll:0.5;mark;bookmark;chapter:1;goBookmark:0;release",
+               require={"chapter": 2, "bookmarks": 1, "bookmarksShown": 1, "status": "Bookmark added."},
+               lines=["0 open", "2 contents", "1 contents", "2 bookmark"], checks=[mark_shown(0)]),
+        launch(["small@moved"], actions="chapter:0;goBookmark:0;back",
+               require={"chapter": 0, "bookmarks": 1},
+               lines=["2 place", "0 contents", "2 bookmark", "0 back"]),
+        # The same place is not added twice, and going to one in the chapter
+        # already shown moves within it.
+        launch(["small"], actions="goBookmark:0;bookmark;scroll:0;goBookmark:0",
+               require={"bookmarks": 1, "status": "This place already has a bookmark."},
+               lines=["0 place", "2 bookmark", "2 bookmark"], checks=[same_place_as(0)]),
+    ],
+    # Within one chapter: Back after going to a bookmark, and the chapter's
+    # own entry in the contents, both leave the bookmark's place.
+    "bookmarks-back": [
+        launch(["small"], actions="chapter:1;scroll:0.3;bookmark;scroll:0.7;mark;goBookmark:0;back",
+               require={"chapter": 1, "hold": ""}, checks=[place_kept]),
+        launch(["small"], actions="goBookmark:0;chapter:1", require={"chapter": 1, "atStart": 1, "place": "v1;1;;0"}),
+    ],
+    "bookmarks-text-size": [launch(
+        ["small"], actions="chapter:1;scroll:0.4;mark;bookmark;textSize:150;pageWidth:narrow;scroll:0;goBookmark:0;release",
+        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(200)])],
+    "bookmarks-paged": [launch(
+        ["thousand-pages"],
+        actions="view:paged;chapter:1;page:3;mark;bookmark;page:0;textSize:135;goBookmark:0;release",
+        require={"chapter": 1, "bookmarks": 1, "view": "paged"}, checks=[mark_shown(None), page_shown])],
+    "bookmarks-vertical": [launch(
+        ["japanese-vertical"], actions="textSize:150;chapter:1;scroll:0.4;mark;bookmark;chapter:0;goBookmark:0;release",
+        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(0)])],
+    # Going there again and again, with time for the page to settle after the
+    # reader's first touch, does not move the place.
+    "bookmarks-vertical-again": [launch(
+        ["japanese-vertical"], actions="textSize:150;chapter:1;scroll:0.4;wait:1200;mark;bookmark;" +
+        "chapter:0;goBookmark:0;release;wait:1500;" * 4 + "release",
+        require={"chapter": 1, "bookmarks": 1}, checks=[mark_shown(0), one_height])],
+    # The page of a vertical chapter gets narrower again with its text.
+    "vertical-width": [
+        launch(["japanese-vertical"], actions="wait:1200"),
+        launch(["japanese-vertical"], actions="textSize:200;textSize:100;wait:1200",
+               checks=[lambda probe, results: None if abs(probe["frameWidth"] - results[0]["frameWidth"]) <= 60
+                       else f"the page is {probe['frameWidth']} px wide, and was {results[0]['frameWidth']} px"])],
+    "bookmarks-vertical-paged": [launch(
+        ["japanese-vertical"], actions="view:paged;page:1;mark;bookmark;page:0;goBookmark:0;release",
+        require={"page": 1, "bookmarks": 1}, checks=[mark_shown(0), page_shown])],
+    "bookmarks-rtl": [
+        launch(["arabic-rtl"], actions="view:paged;page:1;mark;bookmark;page:0;goBookmark:0;release",
+               require={"page": 1, "bookmarks": 1}, checks=[mark_shown(0), page_shown]),
+        launch(["arabic-rtl"], actions="chapter:1;goBookmark:0", require={"chapter": 0, "bookmarks": 1},
+               checks=[same_place_as(0)]),
+    ],
+    # Two are listed in the order of the book, not the order they were added;
+    # one is removed, and stays removed.
+    "bookmarks-remove": [
+        launch(["small"], actions="chapter:3;bookmark;chapter:1;bookmark;removeBookmark:0",
+               require={"bookmarks": 1, "status": "Bookmark removed."}),
+        launch(["small"], actions="showBookmarks", require={"bookmarks": 1},
+               checks=[lambda probe, results: None if probe.get("bookmarkNames") == results[0].get("bookmarkNames")
+                       else "another bookmark was removed"]),
+        launch(["small"], actions="goBookmark:0", require={"chapter": 3}),
+    ],
+    # Forgetting all reading positions keeps bookmarks. Removing every
+    # bookmark takes a second press.
+    "bookmarks-clear": [
+        launch(["small"], actions="chapter:2;bookmark;clearPlaces;clickClearBookmarks", require={"bookmarks": 1}),
+        launch(["small"], actions="openSettings;clickClearBookmarks;clickClearBookmarks",
+               require={"bookmarks": 0, "status": "LeanBook removed all bookmarks."}, files={"bookmarks.txt": ""}),
+        launch(["small"], require={"bookmarks": 0}),
+    ],
+    # A damaged file: what can be read is used, and before LeanBook writes
+    # the file again it keeps the old one beside it.
+    "bookmarks-damaged": [
+        launch(["small"], write={"bookmarks.txt": "0123456789abcdef\tv1;1;;0\t0\t5\nnot a bookmark\n"},
+               files={"bookmarks.txt": "0123456789abcdef\tv1;1;;0\t0\t5\nnot a bookmark\n", "bookmarks-damaged.txt": None}),
+        launch(["small"], actions="bookmark", require={"bookmarks": 1},
+               files={"bookmarks-damaged.txt": "0123456789abcdef\tv1;1;;0\t0\t5\nnot a bookmark\n"}),
+        launch(["small"], actions="clickClearBookmarks;clickClearBookmarks", require={"bookmarks": 0},
+               files={"bookmarks.txt": "", "bookmarks-damaged.txt": None}),
     ],
     # Text options change the chapter and keep the place.
     "text-options": [launch(
@@ -265,7 +385,9 @@ SCENARIOS = {
     # Find and the settings open.
     "names": [launch(
         ["small", "epub2-ncx"], actions="view:paged;find:letter;openSettings",
-        require={"tabs": 2}, checks=[well_named])],
+        require={"tabs": 2}, checks=[well_named]),
+        launch(["small"], actions="chapter:1;bookmark;openSettings",
+               require={"bookmarks": 1, "bookmarksShown": 1}, checks=[well_named, bookmark_names("Chapter 1: 0% into the chapter")])],
     # Windows high contrast, emulated on the runner: the page sees forced
     # colours, and the current chapter is underlined. Windows only.
     "high-contrast": [launch(
@@ -325,6 +447,9 @@ def main() -> int:
         for name in ("LEANBOOK_TEST_LANGUAGE", "LEANBOOK_TEST_FORCED_COLORS"):
             env.pop(name, None)
         env.update(step["env"])
+        data = Path(env["LEANBOOK_TEST_DATA_DIR"])
+        for name, text in step["write"].items():
+            (data / name).write_bytes(text.encode("utf-8"))
         run = subprocess.run(list(args.wrapper) + [args.exe, "--smoke-test", *books], env=env,
                              capture_output=True, timeout=args.timeout)
         stdout = run.stdout.decode("utf-8", "replace")
@@ -349,6 +474,10 @@ def main() -> int:
             problem = check(probe, results)
             if problem:
                 failures.append(problem)
+        for name, wanted in step["files"].items():
+            found = (data / name).read_bytes().decode("utf-8", "replace") if (data / name).exists() else None
+            if found != wanted:
+                failures.append(f"{name} holds {found!r}, expected {wanted!r}")
         blocked = [line for line in stdout.splitlines() if line.startswith("LEANBOOK_BLOCKED")]
         if blocked:
             failures.append("blocked requests: " + "; ".join(blocked[:5]))

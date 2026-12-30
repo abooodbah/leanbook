@@ -10,7 +10,7 @@ not read in a test run; LEANBOOK_TEST_THEME picks the theme.
 
 --views adds views of the reader after steps it takes first
 (LEANBOOK_TEST_ACTIONS, as in tests/hosts/run_scenario.py) and with test
-settings: the paged view in two columns, a result of Find, the interface
+settings: the paged view in two columns, a result of Find, bookmarks, the interface
 in Simplified Chinese and in Japanese, and Windows high contrast (emulated;
 Windows only).
 """
@@ -31,6 +31,10 @@ VIEWS = {
     "find": ("small", "find:lantern;findResult:2", {}),
     "chinese": ("chinese", "find:\u706f", {"LEANBOOK_TEST_LANGUAGE": "zh-CN"}),
     "japanese": ("japanese-vertical", "openSettings", {"LEANBOOK_TEST_LANGUAGE": "ja"}),
+    "bookmarks": ("small", "chapter:1;scroll:0.4;bookmark;chapter:2;bookmark;scroll:0.6;bookmark;goBookmark:0", {}),
+    "bookmarks-empty": ("small", "chapter:1;showBookmarks", {}),
+    "bookmarks-russian": ("arabic-rtl", "chapter:1;scroll:0.5;bookmark", {"LEANBOOK_TEST_LANGUAGE": "ru"}),
+    "contents": ("small", "chapter:1", {}),
     "contrast": ("small", "chapter:1;find:lantern", {"LEANBOOK_TEST_FORCED_COLORS": "1"}),
 }
 
