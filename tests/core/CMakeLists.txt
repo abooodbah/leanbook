@@ -36,6 +36,10 @@ if(Python3_Interpreter_FOUND)
   add_test(NAME leanbook-core-books
     COMMAND Python3::Interpreter ${PROJECT_SOURCE_DIR}/tests/fixtures/check_books.py
             $<TARGET_FILE:leanbook-inspect> ${CMAKE_CURRENT_BINARY_DIR}/books)
+  add_test(NAME leanbook-find-books
+    COMMAND leanbook_find_tests ${CMAKE_CURRENT_BINARY_DIR}/books)
+  set_tests_properties(leanbook-core-books PROPERTIES FIXTURES_SETUP leanbook-books)
+  set_tests_properties(leanbook-find-books PROPERTIES FIXTURES_REQUIRED leanbook-books)
 endif()
 
 # A libFuzzer harness for OpenBook and ReadPart. Clang only.
