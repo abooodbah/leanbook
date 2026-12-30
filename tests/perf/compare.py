@@ -14,6 +14,7 @@ prints:
 - the time for Find to read the whole book with no match, from the reader's
   request to its answer (findMs of the smoke probe);
 - the same search in the core alone (leanbook-inspect --find);
+- on the way to the first page, when the window shows and the reader runs;
 - the peak private memory of the app and the web processes it started, in
   launches of their own so that sampling does not slow the timed ones.
 
@@ -46,9 +47,15 @@ WINDOWS = os.name == "nt"
 NO_MATCH = "no such words here"
 
 
+# What a launch reports on the way to its first page. The time the window
+# shows is a check that an earlier page does not come at its cost.
+EVENTS = ("window-visible", "reader-ready")
+
+
 class Build:
     def __init__(self, name: str, folder: Path) -> None:
         self.name = name
+        self.events: dict[tuple[str, str], list[float]] = {}
         candidates = {
             "app": ["Release/LeanBook.exe", "bin/leanbook"],
             "inspect": ["src/core/Release/leanbook-inspect.exe", "Release/leanbook-inspect.exe",
@@ -127,6 +134,10 @@ def first_page(build: Build, book: Path) -> float:
     run = subprocess.run([build.app, "--trace-timing", "--exit-after-render=400", str(book)],
                          env=build.environment(), capture_output=True, timeout=90)
     settle()
+    for event in EVENTS:
+        seen = re.search(rb"^LEANBOOK_TIMING " + event.encode() + rb" (\d+)", run.stdout, re.MULTILINE)
+        if seen:
+            build.events.setdefault((book.stem, event), []).append(float(seen.group(1)))
     match = re.search(rb"^LEANBOOK_TIMING rendered (\d+)(.*)$", run.stdout, re.MULTILINE)
     if not match or b"book" not in match.group(2):
         raise SystemExit(f"{build.name}: no first page of {book.name}: {run.stdout[-800:]!r} {run.stderr[-800:]!r}")
@@ -220,6 +231,7 @@ def main() -> int:
     # One launch of each build that is not counted.
     for build in builds:
         first_page(build, small)
+        build.events.clear()
     report = {"system": "windows" if WINDOWS else "linux", "measures": []}
     for title, unit, rounds, measure in measures:
         values: dict[str, list[float]] = {build.name: [] for build in builds}
@@ -231,6 +243,11 @@ def main() -> int:
             "measure": title, "unit": unit, "rounds": rounds, "values": values,
             "changes": {build.name: compare(values[first], values[build.name]) for build in builds[1:]}})
         print(f"measured: {title}", flush=True)
+    for book, event in builds[0].events:
+        values = {build.name: build.events[(book, event)] for build in builds}
+        report["measures"].append({
+            "measure": f"On the way: {event}, {book}", "unit": "ms", "rounds": args.rounds, "values": values,
+            "changes": {build.name: compare(values[builds[0].name], values[build.name]) for build in builds[1:]}})
     if args.instructions:
         for title, command in (
                 ("Instructions: open the small book", lambda build: [build.inspect, str(small)]),

@@ -111,7 +111,7 @@ jobs:
         shell: pwsh
         env:
           LEANBOOK_ASSETS_DIR: ${{ github.workspace }}/build/Release/assets
-        run: python tests/perf/screenshots.py --exe build/Release/LeanBook.exe --out artifacts/screenshots --views paged find chinese japanese contrast
+        run: python tests/perf/screenshots.py --exe build/Release/LeanBook.exe --out artifacts/screenshots --views paged find chinese japanese bookmarks bookmarks-empty bookmarks-russian contrast
 
       - name: Test the ZIP, its installer and its uninstaller
         shell: pwsh
@@ -225,7 +225,7 @@ jobs:
           export XDG_CACHE_HOME="$RUNNER_TEMP/cache" XDG_CONFIG_HOME="$RUNNER_TEMP/config"
           export LEANBOOK_ASSETS_DIR="$PWD/build/runtime/assets"
           dbus-run-session -- python3 tests/perf/screenshots.py --exe build/bin/leanbook --out artifacts/screenshots \
-            --views paged find chinese japanese --wrapper xvfb-run -a -s "-screen 0 1280x900x24"
+            --views paged find chinese japanese bookmarks bookmarks-empty bookmarks-russian --wrapper xvfb-run -a -s "-screen 0 1280x900x24"
 
       - name: Make and test the .deb and the AppImage
         # Each package is installed (the .deb) or run (the AppImage) and opens
