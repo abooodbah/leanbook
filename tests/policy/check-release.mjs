@@ -81,8 +81,8 @@ for (const name of workflows) {
     check(!/deploy-pages|pages: write/.test(text), `${name} deploys a site`);
   }
   // The Microsoft Store package workflow is the one place allowed to submit, through msstore.
-    const stores = name.endsWith("store-msix.yml") ? /winget|store-submit/i : /winget|msstore|partner center submission|store-submit/i;
-    check(!stores.test(text.replace(/#.*$/gm, "")), `${name} submits to a store`);
+  const stores = name.endsWith("store-msix.yml") ? /winget|store-submit/i : /winget|msstore|partner center submission|store-submit/i;
+  check(!stores.test(text.replace(/#.*$/gm, "")), `${name} submits to a store`);
   for (const match of text.matchAll(/gh release (create|upload|edit)[^\n]*/g)) {
     check(name === "build.yml", `${name} makes or changes a release`);
     check(/--draft/.test(text.slice(match.index, match.index + 400)), `${name} makes a release that is not a draft`);
