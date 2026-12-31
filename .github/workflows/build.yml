@@ -473,7 +473,7 @@ jobs:
     name: Draft one verified release
     # Only for a pushed version tag, and only as a draft: a person reads the
     # draft and publishes it by hand. A merge never gets here.
-    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs:
       - windows
       - linux
