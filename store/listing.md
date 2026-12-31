@@ -47,6 +47,10 @@ Upload the same three files in every language, with that language's caption.
 | `02-pages.png` | The paged view with two columns and larger text. | 大きな文字の 2 段組みのページ表示。 | 两栏分页视图，文字放大。 |
 | `03-find.png` | Find a word in every chapter of the book. | 本のすべての章から言葉を検索します。 | 在全书所有章节中查找词语。 |
 
+## Chinese (Traditional), zh-Hant
+
+The text is in `store/listing-text.json`. The "Store page text" workflow puts it on the Store page. `store/whats-new.json` needs a `zh-hant` text from the first release after that listing goes live, or the release stops.
+
 ## English (United States), en-US
 
 ### Short title (50 characters or fewer)
