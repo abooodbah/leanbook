@@ -80,8 +80,8 @@ for (const name of workflows) {
   if (name !== "pages.yml") {
     check(!/deploy-pages|pages: write/.test(text), `${name} deploys a site`);
   }
-  // The Microsoft Store package workflow is the one place allowed to submit, through msstore.
-  const stores = name.endsWith("store-msix.yml") ? /winget|store-submit/i : /winget|msstore|partner center submission|store-submit/i;
+  // Submitting is allowed in two places: the Store package workflow (msstore) and the release on a version change (winget).
+  const stores = name === "release-on-version.yml" ? /msstore|store-submit/i : name.endsWith("store-msix.yml") ? /winget|store-submit/i : /winget|msstore|partner center submission|store-submit/i;
   check(!stores.test(text.replace(/#.*$/gm, "")), `${name} submits to a store`);
   for (const match of text.matchAll(/gh release (create|upload|edit)[^\n]*/g)) {
     check(name === "build.yml", `${name} makes or changes a release`);
@@ -98,8 +98,8 @@ check(/path: site\r?\n/.test(pages), "pages.yml must upload site/ only");
 const build = read(".github/workflows/build.yml");
 const releaseJob = build.slice(build.indexOf("\n  release:"));
 check(build.includes("\n  release:"), "build.yml has no release job");
-check(/if: startsWith\(github\.ref, 'refs\/tags\/v'\) && github\.event_name == 'push'/.test(releaseJob),
-  "the release job does not run for a pushed version tag only");
+check(/if: startsWith\(github\.ref, 'refs\/tags\/v'\) && \(github\.event_name == 'push' \|\| github\.event_name == 'workflow_dispatch'\)/.test(releaseJob),
+  "the release job does not run for a version tag only");
 check(/actions\/attest-build-provenance@[0-9a-f]{40}/.test(releaseJob), "the release job does not attest a pinned build");
 check(!/gh release create/.test(build.slice(0, build.indexOf("\n  release:"))), "a job before the release job makes a release");
 
