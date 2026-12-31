@@ -10,6 +10,8 @@ nothing a book points to is fetched. MIT licensed, no telemetry.
 
 <a href="https://apps.microsoft.com/detail/9NZZJ07BGFM6"><img src="docs/images/microsoft-store-badge.svg" width="201" height="55" alt="Download LeanBook from the Microsoft Store"></a>
 
+Listed in [awesome-linux-apps](https://github.com/cuongtk8/awesome-linux-apps)
+
 <a href="https://www.youtube.com/watch?v=hLRPqJZLXgM"><img src="site/assets/leanbook-video.jpg" width="480" alt="Watch the one-minute video: How to open an EPUB file on Windows (free)"></a>
 
 [Watch the one-minute video: How to open an EPUB file on Windows (free)](https://www.youtube.com/watch?v=hLRPqJZLXgM)
